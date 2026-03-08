@@ -1,0 +1,12 @@
+# 这里的 path 是相对于你运行 train_yolov8.py 时所在的根目录
+train: images/train/
+val: images/val/
+
+# 如果你还有测试集，可以加上
+# test: images/test/
+
+# 类别数量
+nc: 2
+
+# 类别名称
+names: ['fall down', 'stand person']
