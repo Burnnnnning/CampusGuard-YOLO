@@ -1,0 +1,10 @@
+# Flask Web框架
+Flask==3.0.0
+Flask-CORS==4.0.0
+
+# YOLO检测
+ultralytics==8.1.0
+
+# 图像处理
+opencv-python==4.9.0.80
+numpy==1.26.3
