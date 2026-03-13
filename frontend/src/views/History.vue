@@ -1,20 +1,5 @@
 <template>
-  <div class="history-page">
-    <!-- 顶部导航栏 -->
-    <header class="history-header">
-      <div class="header-left">
-        <el-icon class="logo-icon" :size="28"><Document /></el-icon>
-        <h1 class="app-title">{{ appTitle }}</h1>
-      </div>
-      <div class="header-right">
-        <nav class="nav-menu">
-          <router-link to="/monitor" class="nav-item">监控大屏</router-link>
-          <router-link to="/history" class="nav-item active">历史查询</router-link>
-        </nav>
-      </div>
-    </header>
-
-    <!-- 主内容区 -->
+  <AppLayout :show-status="false">
     <main class="history-main">
       <!-- 查询表单 -->
       <div class="query-section">
@@ -45,10 +30,12 @@
                 style="width: 140px"
               >
                 <el-option label="全部" :value="null" />
-                <el-option label="摔倒" value="摔倒" />
-                <el-option label="人群聚集" value="人群聚集" />
-                <el-option label="打架" value="打架" />
-                <el-option label="入侵" value="入侵" />
+                <el-option
+                  v-for="type in ANOMALY_TYPE_OPTIONS"
+                  :key="type.value"
+                  :label="type.label"
+                  :value="type.value"
+                />
               </el-select>
             </el-form-item>
 
@@ -189,7 +176,7 @@
             <div class="confidence-detail">
               <el-progress
                 :percentage="getConfidencePercent(currentEvent.confidence)"
-                :color="getConfidenceColor(currentEvent.confidence)"
+                :color="getConfidenceColorFunc(currentEvent.confidence)"
                 :stroke-width="10"
               />
               <span class="confidence-text">{{ formatConfidence(currentEvent.confidence) }}</span>
@@ -214,8 +201,8 @@
         </div>
       </div>
     </el-dialog>
-  </div>
-</template>
+  </AppLayout>
+  </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
@@ -223,7 +210,8 @@ import { ElMessage } from 'element-plus'
 import {
   Document, Search, Refresh, Download, DataLine, User, TrendCharts, Picture, Share
 } from '@element-plus/icons-vue'
-import EventList from '@/components/EventList.vue'
+import AppLayout from '@/components/common/AppLayout.vue'
+import EventList from '@/components/common/EventList.vue'
 import { getEvents, getEvent } from '@/api/event'
 import {
   formatDateTime,
@@ -232,16 +220,15 @@ import {
   getScreenshotUrl,
   formatDateRange
 } from '@/utils/format'
+import {
+  CAMERA_CONFIG,
+  ANOMALY_TYPE_OPTIONS,
+  PAGINATION_CONFIG,
+  getConfidenceColor
+} from '@/constants'
 
-const appTitle = import.meta.env.VITE_APP_TITLE || 'YOLO监控系统'
-
-// 摄像头列表
-const cameraList = [
-  { id: 1, name: '教学楼一楼' },
-  { id: 2, name: '食堂' },
-  { id: 3, name: '操场' },
-  { id: 4, name: '宿舍区' }
-]
+// 摄像头列表（使用常量）
+const cameraList = CAMERA_CONFIG.cameraOptions
 
 // 查询表单
 const queryForm = ref({
@@ -287,8 +274,8 @@ const dateShortcuts = [
 const eventList = ref([])
 const loading = ref(false)
 const pagination = ref({
-  page: 1,
-  pageSize: 20,
+  page: PAGINATION_CONFIG.defaultPage,
+  pageSize: PAGINATION_CONFIG.defaultPageSize,
   total: 0
 })
 
@@ -316,12 +303,8 @@ const getConfidencePercent = (confidence) => {
   return Math.round(confidence * 100)
 }
 
-// 获取置信度颜色
-const getConfidenceColor = (confidence) => {
-  if (confidence >= 0.8) return '#67c23a'
-  if (confidence >= 0.6) return '#e6a23c'
-  return '#f56c6c'
-}
+// 获取置信度颜色（使用常量）
+const getConfidenceColorFunc = (confidence) => getConfidenceColor(confidence)
 
 // 格式化检测框坐标
 const formatBboxes = (bboxes) => {
@@ -477,67 +460,6 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.history-page {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: #f5f7fa;
-}
-
-.history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 24px;
-  height: 64px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.logo-icon {
-  color: var(--primary-color);
-}
-
-.app-title {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-}
-
-.nav-menu {
-  display: flex;
-  gap: 8px;
-}
-
-.nav-item {
-  padding: 8px 16px;
-  border-radius: 4px;
-  color: var(--text-regular);
-  text-decoration: none;
-  transition: all 0.3s;
-
-  &:hover {
-    background: #f5f7fa;
-    color: var(--primary-color);
-  }
-
-  &.active {
-    background: var(--primary-color);
-    color: #fff;
-  }
-}
-
 .history-main {
   flex: 1;
   padding: 24px;
@@ -667,16 +589,6 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
-  .history-header {
-    padding: 0 16px;
-  }
-
-  .header-right {
-    .nav-menu {
-      display: none;
-    }
-  }
-
   .stats-row {
     grid-template-columns: 1fr;
   }

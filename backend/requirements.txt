@@ -1,10 +1,25 @@
-# Flask Web框架
+# =====================================================
+# YOLO校园监控异常行为检测系统 - Python 依赖
+# =====================================================
+
+# Flask 核心框架
 Flask==3.0.0
 Flask-CORS==4.0.0
+flask-sqlalchemy==3.1.1
 
-# YOLO检测
-# ultralytics==8.1.0
+# 数据库驱动
+pymysql==1.1.0              # MySQL 驱动
+cryptography==41.0.7       # pymysql 依赖
 
-# 图像处理
+# 计算机视觉
 opencv-python==4.9.0.80
 numpy==1.26.3
+Pillow==10.1.0
+
+# YOLO 目标检测
+ultralytics==8.1.0
+
+# 工具库
+python-dotenv==1.0.0
+gunicorn==21.2.0            # 生产环境 WSGI 服务器
+eventlet==0.33.3            # 异步支持

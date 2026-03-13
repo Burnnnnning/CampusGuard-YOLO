@@ -1,76 +1,32 @@
 <template>
-  <div class="monitor-page">
-    <!-- 顶部导航栏 -->
-    <header class="monitor-header">
-      <div class="header-left">
-        <el-icon class="logo-icon" :size="28"><Monitor /></el-icon>
-        <h1 class="app-title">{{ appTitle }}</h1>
-      </div>
-      <div class="header-right">
-        <div class="status-indicators">
-          <div class="status-item">
-            <el-icon class="status-icon active-stream-icon"><VideoPlay /></el-icon>
-            <span class="status-label">活跃流</span>
-            <span class="status-value">{{ activeStreamCount }}</span>
-          </div>
-          <div class="status-item">
-            <el-icon class="status-icon alert-icon"><Warning /></el-icon>
-            <span class="status-label">今日告警</span>
-            <span class="status-value">{{ todayAlerts }}</span>
-          </div>
-          <div class="status-item">
-            <el-icon class="status-icon" :class="{ online: isSystemOnline, offline: !isSystemOnline }">
-              <component :is="isSystemOnline ? 'Connection' : 'CircleClose'" />
-            </el-icon>
-            <span class="status-label">系统状态</span>
-            <span class="status-value" :class="{ online: isSystemOnline, offline: !isSystemOnline }">
-              {{ isSystemOnline ? '在线' : '离线' }}
-            </span>
-          </div>
-        </div>
-        <nav class="nav-menu">
-          <router-link to="/monitor" class="nav-item active">监控大屏</router-link>
-          <router-link to="/history" class="nav-item">历史查询</router-link>
-        </nav>
-      </div>
-    </header>
-
-    <!-- 主内容区 -->
+  <AppLayout :show-status="true" :active-stream-count="activeStreamCount" :today-alerts="todayAlerts"
+    :is-system-online="isSystemOnline">
     <main class="monitor-main">
       <!-- 视频流网格 -->
       <div class="stream-section">
         <div class="section-header">
           <h2 class="section-title">
-            <el-icon><Monitor /></el-icon>
+            <el-icon>
+              <Monitor />
+            </el-icon>
             实时监控
           </h2>
-          <el-button
-            type="primary"
-            :icon="Plus"
-            @click="handleAddCamera"
-          >
+          <el-button type="primary" :icon="Plus" @click="handleAddCamera">
             添加摄像头
           </el-button>
         </div>
 
         <div class="stream-grid" :class="`grid-${streamCount}`">
-          <VideoStream
-            v-for="stream in streams"
-            :key="stream.cameraId"
-            :camera-id="stream.cameraId"
-            :rtsp-url="stream.rtspUrl"
-            :location="stream.location"
-            :auto-start="stream.autoStart"
-            @started="handleStreamStarted"
-            @stopped="handleStreamStopped"
-            @anomaly="handleAnomaly"
-            @error="handleStreamError"
-            ref="streamRefs"
-          />
+          <VideoStream v-for="stream in streams" :key="stream.cameraId" :camera-id="stream.cameraId"
+            :rtsp-url="stream.rtspUrl" :location="stream.location" :auto-start="stream.autoStart"
+            @started="handleStreamStarted" @stopped="handleStreamStopped" @anomaly="handleAnomaly"
+            @error="handleStreamError" ref="streamRefs" />
 
           <!-- 添加摄像头占位卡片 -->
           <div v-if="streams.length < maxStreams" class="add-camera-card" @click="handleAddCamera">
-            <el-icon class="add-icon" :size="48"><Plus /></el-icon>
+            <el-icon class="add-icon" :size="48">
+              <Plus />
+            </el-icon>
             <p>添加摄像头</p>
           </div>
         </div>
@@ -80,7 +36,9 @@
       <div class="alerts-section">
         <div class="section-header">
           <h2 class="section-title">
-            <el-icon class="alert-title-icon"><Warning /></el-icon>
+            <el-icon class="alert-title-icon">
+              <Warning />
+            </el-icon>
             最新告警
           </h2>
           <el-badge :value="unreadAlerts" :hidden="unreadAlerts === 0" class="badge-item">
@@ -89,12 +47,8 @@
         </div>
 
         <div class="alerts-list">
-          <div
-            v-for="alert in recentAlerts"
-            :key="alert.id"
-            class="alert-item"
-            :class="`alert-${getAlertLevel(alert.anomaly_type)}`"
-          >
+          <div v-for="alert in recentAlerts" :key="alert.id" class="alert-item"
+            :class="`alert-${getAlertLevel(alert.anomaly_type)}`">
             <div class="alert-info">
               <el-tag :type="getAnomalyTypeTagType(alert.anomaly_type)" size="small">
                 {{ alert.anomaly_type }}
@@ -102,47 +56,27 @@
               <span class="alert-camera">摄像头 {{ alert.camera_id }}</span>
               <span class="alert-time">{{ formatRelativeTime(alert.created_at) }}</span>
             </div>
-            <el-button
-              link
-              type="primary"
-              :icon="View"
-              @click="handleViewAlert(alert)"
-            >
+            <el-button link type="primary" :icon="View" @click="handleViewAlert(alert)">
               查看
             </el-button>
           </div>
 
-          <el-empty
-            v-if="recentAlerts.length === 0"
-            description="暂无告警"
-            :image-size="60"
-          />
+          <el-empty v-if="recentAlerts.length === 0" description="暂无告警" :image-size="60" />
         </div>
       </div>
     </main>
 
     <!-- 告警弹窗 -->
-    <AlertDialog
-      v-model:visible="alertDialogVisible"
-      :event="currentAlert"
-      @confirm="handleAlertConfirm"
-    />
+    <AlertDialog v-model:visible="alertDialogVisible" :event="currentAlert" @confirm="handleAlertConfirm" />
 
     <!-- 添加摄像头对话框 -->
-    <el-dialog
-      v-model="addCameraDialogVisible"
-      title="添加摄像头"
-      width="500px"
-    >
+    <el-dialog v-model="addCameraDialogVisible" title="添加摄像头" width="500px">
       <el-form :model="cameraForm" label-width="100px">
         <el-form-item label="摄像头ID">
           <el-input-number v-model="cameraForm.cameraId" :min="1" />
         </el-form-item>
         <el-form-item label="RTSP地址">
-          <el-input
-            v-model="cameraForm.rtspUrl"
-            placeholder="rtsp://username:password@ip:port/path"
-          />
+          <el-input v-model="cameraForm.rtspUrl" placeholder="rtsp://username:password@ip:port/path" />
         </el-form-item>
         <el-form-item label="位置描述">
           <el-input v-model="cameraForm.location" placeholder="如：教学楼一楼" />
@@ -156,7 +90,7 @@
         <el-button type="primary" @click="handleSaveCamera">确定</el-button>
       </template>
     </el-dialog>
-  </div>
+  </AppLayout>
 </template>
 
 <script setup>
@@ -166,8 +100,9 @@ import { ElMessage } from 'element-plus'
 import {
   Monitor, VideoPlay, Warning, Connection, CircleClose, Plus, View
 } from '@element-plus/icons-vue'
-import VideoStream from '@/components/VideoStream.vue'
-import AlertDialog from '@/components/AlertDialog.vue'
+import AppLayout from '@/components/common/AppLayout.vue'
+import VideoStream from '@/components/monitor/VideoStream.vue'
+import AlertDialog from '@/components/common/AlertDialog.vue'
 import { getStreamStatus } from '@/api/stream'
 import { getLatestEvents, getTodayAlerts } from '@/api/event'
 import { healthCheck } from '@/api/system'
@@ -176,20 +111,18 @@ import {
   getAnomalyTypeTagType,
   formatConfidence
 } from '@/utils/format'
+import {
+  CAMERA_CONFIG,
+  ANOMALY_TYPE_OPTIONS,
+  TIMER_CONFIG,
+  getAnomalyTypeLevel
+} from '@/constants'
 
 const router = useRouter()
 
-const appTitle = import.meta.env.VITE_APP_TITLE || 'YOLO监控系统'
-
-// 视频流配置
-const streams = ref([
-  { cameraId: 1, rtspUrl: 'rtsp://admin:admin@192.168.1.100:554/stream1', location: '教学楼一楼', autoStart: false },
-  { cameraId: 2, rtspUrl: 'rtsp://admin:admin@192.168.1.101:554/stream1', location: '食堂', autoStart: false },
-  { cameraId: 3, rtspUrl: 'rtsp://admin:admin@192.168.1.102:554/stream1', location: '操场', autoStart: false },
-  { cameraId: 4, rtspUrl: 'rtsp://admin:admin@192.168.1.103:554/stream1', location: '宿舍区', autoStart: false }
-])
-
-const maxStreams = 4
+// 视频流配置（使用常量）
+const streams = ref([...CAMERA_CONFIG.defaultCameras])
+const maxStreams = CAMERA_CONFIG.MAX_STREAMS
 const streamRefs = ref([])
 
 // 状态
@@ -215,12 +148,8 @@ const cameraForm = ref({
 // 计算属性
 const streamCount = computed(() => streams.value.length)
 
-// 获取告警级别
-const getAlertLevel = (type) => {
-  if (type === '摔倒') return 'critical'
-  if (type === '人群聚集') return 'high'
-  return 'medium'
-}
+// 获取告警级别（使用常量）
+const getAlertLevel = getAnomalyTypeLevel
 
 // 视频流启动
 const handleStreamStarted = (cameraId) => {
@@ -339,15 +268,15 @@ onMounted(() => {
   refreshTodayAlerts()
   refreshStreamStatus()
 
-  // 定时检查系统健康状态（每30秒）
-  healthTimer = setInterval(checkSystemHealth, 30000)
+  // 定时检查系统健康状态
+  healthTimer = setInterval(checkSystemHealth, TIMER_CONFIG.healthCheck)
 
-  // 定时刷新告警（每5秒）
+  // 定时刷新告警
   alertsTimer = setInterval(() => {
     refreshAlerts()
     refreshTodayAlerts()
     refreshStreamStatus()
-  }, 5000)
+  }, TIMER_CONFIG.refreshAlerts)
 })
 
 // 页面卸载
@@ -529,7 +458,8 @@ onUnmounted(() => {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  &.grid-3, &.grid-4 {
+  &.grid-3,
+  &.grid-4 {
     grid-template-columns: repeat(2, 1fr);
   }
 }
