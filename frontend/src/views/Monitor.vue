@@ -18,7 +18,8 @@
 
         <div class="stream-grid" :class="`grid-${streamCount}`">
           <VideoStream v-for="stream in streams" :key="stream.cameraId" :camera-id="stream.cameraId"
-            :rtsp-url="stream.rtspUrl" :location="stream.location" :auto-start="stream.autoStart"
+            :source="stream.source" :location="stream.location" :auto-start="stream.autoStart"
+            :is-video-file="stream.isVideoFile" :video-file="stream.videoFile"
             @started="handleStreamStarted" @stopped="handleStreamStopped" @anomaly="handleAnomaly"
             @error="handleStreamError" ref="streamRefs" />
 
@@ -70,13 +71,35 @@
     <AlertDialog v-model:visible="alertDialogVisible" :event="currentAlert" @confirm="handleAlertConfirm" />
 
     <!-- 添加摄像头对话框 -->
-    <el-dialog v-model="addCameraDialogVisible" title="添加摄像头" width="500px">
+    <el-dialog v-model="addCameraDialogVisible" title="添加摄像头" width="550px">
       <el-form :model="cameraForm" label-width="100px">
+        <el-form-item label="输入类型">
+          <el-radio-group v-model="cameraForm.inputType">
+            <el-radio value="rtsp">RTSP视频流</el-radio>
+            <el-radio value="file">本地视频文件</el-radio>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item label="摄像头ID">
           <el-input-number v-model="cameraForm.cameraId" :min="1" />
         </el-form-item>
-        <el-form-item label="RTSP地址">
+        <el-form-item v-if="cameraForm.inputType === 'rtsp'" label="RTSP地址">
           <el-input v-model="cameraForm.rtspUrl" placeholder="rtsp://username:password@ip:port/path" />
+        </el-form-item>
+        <el-form-item v-else label="视频文件">
+          <el-select
+            v-model="cameraForm.videoFile"
+            placeholder="请选择视频文件"
+            filterable
+            style="width: 100%"
+            @change="handleVideoFileChange"
+          >
+            <el-option
+              v-for="video in availableVideos"
+              :key="video.filename"
+              :label="`${video.filename} (${formatFileSize(video.size)})`"
+              :value="video.filename"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="位置描述">
           <el-input v-model="cameraForm.location" placeholder="如：教学楼一楼" />
@@ -87,7 +110,7 @@
       </el-form>
       <template #footer>
         <el-button @click="addCameraDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSaveCamera">确定</el-button>
+        <el-button type="primary" @click="handleSaveCamera" :loading="saving">确定</el-button>
       </template>
     </el-dialog>
   </AppLayout>
@@ -118,6 +141,15 @@ import {
   getAnomalyTypeLevel
 } from '@/constants'
 
+// 格式化文件大小
+const formatFileSize = (bytes) => {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i]
+}
+
 const router = useRouter()
 
 // 视频流配置（使用常量）
@@ -140,10 +172,14 @@ const currentAlert = ref(null)
 const addCameraDialogVisible = ref(false)
 const cameraForm = ref({
   cameraId: streams.value.length + 1,
+  inputType: 'rtsp',  // rtsp 或 file
   rtspUrl: '',
+  videoFile: '',
   location: '',
   autoStart: false
 })
+const saving = ref(false)
+const availableVideos = ref([])
 
 // 计算属性
 const streamCount = computed(() => streams.value.length)
@@ -190,23 +226,92 @@ const handleAlertConfirm = () => {
 }
 
 // 添加摄像头
-const handleAddCamera = () => {
+const handleAddCamera = async () => {
   if (streams.value.length >= maxStreams) {
     ElMessage.warning('最多支持4路视频流')
     return
   }
+
+  // 加载可用视频文件列表
+  try {
+    const response = await import('@/api/stream').then(m => m.listVideoFiles())
+    availableVideos.value = response?.data || []
+  } catch (error) {
+    console.warn('获取视频列表失败:', error)
+    availableVideos.value = []
+  }
+
   addCameraDialogVisible.value = true
 }
 
+// 视频文件选择改变
+const handleVideoFileChange = (filename) => {
+  // 自动填充位置描述
+  if (filename && !cameraForm.value.location) {
+    cameraForm.value.location = `视频文件: ${filename}`
+  }
+}
+
 // 保存摄像头配置
-const handleSaveCamera = () => {
-  if (!cameraForm.value.rtspUrl) {
+const handleSaveCamera = async () => {
+  const form = cameraForm.value
+
+  // 验证
+  if (form.inputType === 'rtsp' && !form.rtspUrl) {
     ElMessage.warning('请输入RTSP地址')
     return
   }
-  streams.value.push({ ...cameraForm.value })
-  addCameraDialogVisible.value = false
-  ElMessage.success('摄像头添加成功')
+  if (form.inputType === 'file' && !form.videoFile) {
+    ElMessage.warning('请选择视频文件')
+    return
+  }
+
+  saving.value = true
+
+  try {
+    // 构造 source 参数
+    let source = form.rtspUrl
+    let isVideoFile = false
+    let videoFile = ''
+
+    if (form.inputType === 'file') {
+      source = `D:/Desktop/ClaudeCode/${form.videoFile}`
+      isVideoFile = true
+      videoFile = form.videoFile
+    }
+
+    // 添加到流列表
+    streams.value.push({
+      id: form.cameraId,
+      cameraId: form.cameraId,
+      rtspUrl: form.rtspUrl || '',  // 兼容性保留
+      source: source,
+      location: form.location,
+      autoStart: form.autoStart,
+      isVideoFile: isVideoFile,
+      videoFile: videoFile
+    })
+
+    addCameraDialogVisible.value = false
+
+    // 如果设置为自动启动，立即启动
+    if (form.autoStart) {
+      // 等待组件渲染后触发自动启动
+      setTimeout(() => {
+        const streamRef = streamRefs.value.find(ref => ref?.cameraId === form.cameraId)
+        if (streamRef) {
+          streamRef.startStream()
+        }
+      }, 100)
+    }
+
+    ElMessage.success(isVideoFile ? '视频检测添加成功' : '摄像头添加成功')
+  } catch (error) {
+    ElMessage.error('添加失败: ' + (error.message || '未知错误'))
+    console.error(error)
+  } finally {
+    saving.value = false
+  }
 }
 
 // 跳转到历史查询页面

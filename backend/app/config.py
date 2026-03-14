@@ -45,12 +45,22 @@ class Config:
     MODEL_PATH = os.path.join(basedir, '..', 'models', 'best.pt')
     CONFIDENCE_THRESHOLD = 0.5
 
-    # 异常行为定义
+    # 类别定义（根据训练模型的data.yaml配置）
+    # 类别数量: 2
+    # 类别名称: ['fall down', 'stand person']
+    MODEL_CLASSES = {
+        'fall down': '摔倒',
+        'stand person': '站立人员'
+    }
+
+    # 异常行为定义（需要触发告警的类别）
     ANOMALY_CLASSES = {
-        'fall': '摔倒',
-        'crowd': '人群聚集',
-        'fight': '打架',
-        'run': '奔跑'
+        'fall down': '摔倒'
+    }
+
+    # 正常行为定义（不需要触发告警的类别）
+    NORMAL_CLASSES = {
+        'stand person': '站立人员'
     }
 
     # ========== 视频流配置 ==========

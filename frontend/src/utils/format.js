@@ -76,7 +76,7 @@ export function formatConfidence(confidence) {
 
 /**
  * 格式化异常类型标签类型
- * @param {string} type 异常类型
+ * @param {string} type 异常类型（中文）
  * @returns {string} Element Plus tag类型
  */
 export function getAnomalyTypeTagType(type) {
@@ -84,9 +84,28 @@ export function getAnomalyTypeTagType(type) {
     '摔倒': 'danger',
     '人群聚集': 'warning',
     '打架': 'danger',
-    '入侵': 'warning'
+    '入侵': 'warning',
+    '奔跑': 'warning',
+    '站立人员': 'success'  // 正常状态
   }
   return typeMap[type] || 'info'
+}
+
+/**
+ * 获取异常类型颜色
+ * @param {string} type 异常类型（中文）
+ * @returns {string} 颜色值
+ */
+export function getAnomalyTypeColor(type) {
+  const colorMap = {
+    '摔倒': '#F56C6C',
+    '人群聚集': '#E6A23C',
+    '打架': '#F56C6C',
+    '入侵': '#E6A23C',
+    '奔跑': '#E6A23C',
+    '站立人员': '#67C23A'
+  }
+  return colorMap[type] || '#909399'
 }
 
 /**

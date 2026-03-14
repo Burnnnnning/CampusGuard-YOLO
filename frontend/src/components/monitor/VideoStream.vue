@@ -59,14 +59,19 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { startStream as apiStartStream, stopStream as apiStopStream, getStreamUrl } from '@/api/stream'
+import {
+  startStream as apiStartStream,
+  stopStream as apiStopStream,
+  getStreamUrl,
+  getVideoFeedUrl
+} from '@/api/stream'
 
 const props = defineProps({
   cameraId: {
     type: Number,
     required: true
   },
-  rtspUrl: {
+  source: {
     type: String,
     default: ''
   },
@@ -85,6 +90,14 @@ const props = defineProps({
   showOverlay: {
     type: Boolean,
     default: true
+  },
+  isVideoFile: {
+    type: Boolean,
+    default: false
+  },
+  videoFile: {
+    type: String,
+    default: ''
   }
 })
 
@@ -100,7 +113,11 @@ let fpsTimer = null
 let frameCount = 0
 let lastFrameTime = Date.now()
 
-const streamUrl = computed(() => getStreamUrl(props.cameraId))
+const streamUrl = computed(() => {
+  // 统一使用 camera_id 获取流
+  const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000'
+  return `${baseUrl}/api/stream/${props.cameraId}/feed`
+})
 
 const statusText = computed(() => {
   if (hasError.value) return '错误'
@@ -117,16 +134,16 @@ const statusTagType = computed(() => {
 })
 
 const placeholderText = computed(() => {
-  if (props.rtspUrl) {
-    return '点击启动按钮开始监控'
+  if (props.source) {
+    return '点击启动按钮开始检测'
   }
-  return '请配置RTSP地址'
+  return '请先配置视频源'
 })
 
 // 启动视频流
 const startStream = async () => {
-  if (!props.rtspUrl) {
-    ElMessage.warning('请先配置RTSP地址')
+  if (!props.source) {
+    ElMessage.warning('请先配置视频源')
     return
   }
 
@@ -135,11 +152,16 @@ const startStream = async () => {
   errorMessage.value = ''
 
   try {
-    await apiStartStream(props.cameraId, props.rtspUrl, props.location)
+    await apiStartStream(props.cameraId, props.source, props.location, props.isVideoFile)
+
     isRunning.value = true
     isLoading.value = false
     emit('started', props.cameraId)
-    startFpsCounter()
+
+    // RTSP 模式才显示 FPS
+    if (!props.isVideoFile) {
+      startFpsCounter()
+    }
   } catch (error) {
     isLoading.value = false
     hasError.value = true
@@ -153,10 +175,15 @@ const startStream = async () => {
 const stopStream = async () => {
   try {
     await apiStopStream(props.cameraId)
+
+    // RTSP 模式才停止 FPS 计数器
+    if (!props.isVideoFile) {
+      stopFpsCounter()
+    }
+
     isRunning.value = false
     hasError.value = false
     errorMessage.value = ''
-    stopFpsCounter()
     emit('stopped', props.cameraId)
   } catch (error) {
     ElMessage.error('停止失败: ' + error.message)

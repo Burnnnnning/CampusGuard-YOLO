@@ -4,7 +4,7 @@ YOLO检测器 - 核心检测模块
 """
 import cv2
 import numpy as np
-from app.config import MODEL_PATH, CONFIDENCE_THRESHOLD, ANOMALY_CLASSES
+from app.config import Config
 
 
 class YOLODetector:
@@ -19,8 +19,8 @@ class YOLODetector:
         """加载YOLO模型"""
         try:
             from ultralytics import YOLO
-            self.model = YOLO(MODEL_PATH)
-            print(f"[检测器] 模型加载成功: {MODEL_PATH}")
+            self.model = YOLO(Config.MODEL_PATH)
+            print(f"[检测器] 模型加载成功: {Config.MODEL_PATH}")
         except ImportError:
             raise ImportError("请安装ultralytics: pip install ultralytics")
 
@@ -42,7 +42,7 @@ class YOLODetector:
             return []
 
         # 执行推理
-        results = self.model.predict(frame, conf=CONFIDENCE_THRESHOLD, verbose=False)
+        results = self.model.predict(frame, conf=Config.CONFIDENCE_THRESHOLD, verbose=False)
 
         detections = []
         for result in results:
@@ -59,11 +59,11 @@ class YOLODetector:
                 class_name = self.model.names[class_id]
 
                 # 判断是否为异常行为
-                is_anomaly = class_name.lower() in ANOMALY_CLASSES
+                is_anomaly = class_name in Config.ANOMALY_CLASSES
 
                 detections.append({
                     'class_name': class_name,
-                    'anomaly_type': ANOMALY_CLASSES.get(class_name.lower(), class_name),
+                    'anomaly_type': Config.ANOMALY_CLASSES.get(class_name, class_name),
                     'confidence': round(confidence, 3),
                     'bbox': [int(x1), int(y1), int(x2), int(y2)],
                     'is_anomaly': is_anomaly
