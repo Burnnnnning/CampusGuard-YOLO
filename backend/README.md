@@ -42,7 +42,6 @@ backend/
 ├── models/                   # YOLO模型文件目录
 ├── logs/                     # 日志目录
 ├── screenshots/             # 截图保存目录
-├── .env.example             # 环境变量模板
 ├── requirements.txt          # Python依赖
 ├── run.py                   # 启动文件
 └── README.md
@@ -121,30 +120,30 @@ gunicorn -w 4 -b 0.0.0.0:5000 -k eventlet run:app
 
 ### 视频流接口
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/stream/start` | 启动视频流检测 |
-| POST | `/stream/<camera_id>/stop` | 停止视频流 |
-| GET | `/stream/<camera_id>/feed` | 获取MJPEG视频流 |
-| GET | `/stream/status` | 获取所有流状态 |
+| 方法   | 路径                         | 说明         |
+| ---- | -------------------------- | ---------- |
+| POST | `/stream/start`            | 启动视频流检测    |
+| POST | `/stream/<camera_id>/stop` | 停止视频流      |
+| GET  | `/stream/<camera_id>/feed` | 获取MJPEG视频流 |
+| GET  | `/stream/status`           | 获取所有流状态    |
 
 ### 事件查询接口
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/events` | 查询异常事件 |
-| GET | `/events/<event_id>` | 获取事件详情 |
-| POST | `/events/<event_id>/handle` | 标记事件已处理 |
-| DELETE | `/events/<event_id>` | 删除事件 |
-| GET | `/events/statistics` | 获取事件统计 |
+| 方法     | 路径                          | 说明      |
+| ------ | --------------------------- | ------- |
+| GET    | `/events`                   | 查询异常事件  |
+| GET    | `/events/<event_id>`        | 获取事件详情  |
+| POST   | `/events/<event_id>/handle` | 标记事件已处理 |
+| DELETE | `/events/<event_id>`        | 删除事件    |
+| GET    | `/events/statistics`        | 获取事件统计  |
 
 ### 系统接口
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/` | 系统欢迎页 |
-| GET | `/system/info` | 获取系统信息 |
-| GET | `/system/health` | 健康检查 |
+| 方法  | 路径               | 说明     |
+| --- | ---------------- | ------ |
+| GET | `/`              | 系统欢迎页  |
+| GET | `/system/info`   | 获取系统信息 |
+| GET | `/system/health` | 健康检查   |
 | GET | `/system/config` | 获取系统配置 |
 
 ## 使用示例
@@ -162,6 +161,7 @@ curl -X POST http://localhost:5000/stream/start \
 ```
 
 **响应:**
+
 ```json
 {
   "code": 200,
@@ -184,6 +184,7 @@ curl "http://localhost:5000/events?camera_id=1&limit=10"
 ```
 
 **响应:**
+
 ```json
 {
   "code": 200,
@@ -243,6 +244,7 @@ await api.post(`/events/${eventId}/handle`, { handled: true })
 ## 异常行为类型
 
 系统支持检测的异常行为：
+
 - `fall` - 摔倒
 - `crowd` - 人群聚集
 - `fight` - 打架
@@ -250,42 +252,44 @@ await api.post(`/events/${eventId}/handle`, { handled: true })
 
 ## 环境变量配置
 
-| 变量名 | 说明 | 默认值 |
-|--------|------|--------|
-| SECRET_KEY | Flask密钥 | 需修改 |
-| FLASK_ENV | 运行环境 | development |
-| MYSQL_USER | MySQL用户名 | root |
-| MYSQL_PASSWORD | MySQL密码 | 需修改 |
-| MYSQL_HOST | MySQL地址 | localhost |
-| MYSQL_PORT | MySQL端口 | 3306 |
-| MYSQL_DATABASE | 数据库名 | yolo_detection |
-| DATABASE_URL | 完整数据库连接字符串 | - |
+| 变量名             | 说明         | 默认值             |
+| --------------- | ---------- | --------------- |
+| SECRET\_KEY     | Flask密钥    | 需修改             |
+| FLASK\_ENV      | 运行环境       | development     |
+| MYSQL\_USER     | MySQL用户名   | root            |
+| MYSQL\_PASSWORD | MySQL密码    | 需修改             |
+| MYSQL\_HOST     | MySQL地址    | localhost       |
+| MYSQL\_PORT     | MySQL端口    | 3306            |
+| MYSQL\_DATABASE | 数据库名       | yolo\_detection |
+| DATABASE\_URL   | 完整数据库连接字符串 | -               |
 
 ## 数据库表结构
 
 ### cameras 表
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | INT | 自增主键 |
-| camera_id | INT | 摄像头ID（唯一） |
-| rtsp_url | VARCHAR(512) | RTSP视频流地址 |
-| location | VARCHAR(255) | 摄像头位置 |
-| status | VARCHAR(20) | 状态 |
-| created_at | DATETIME | 创建时间 |
-| updated_at | DATETIME | 更新时间 |
+
+| 字段          | 类型           | 说明        |
+| ----------- | ------------ | --------- |
+| id          | INT          | 自增主键      |
+| camera\_id  | INT          | 摄像头ID（唯一） |
+| rtsp\_url   | VARCHAR(512) | RTSP视频流地址 |
+| location    | VARCHAR(255) | 摄像头位置     |
+| status      | VARCHAR(20)  | 状态        |
+| created\_at | DATETIME     | 创建时间      |
+| updated\_at | DATETIME     | 更新时间      |
 
 ### events 表
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| id | INT | 自增主键 |
-| camera_id | INT | 摄像头ID |
-| anomaly_type | VARCHAR(50) | 异常类型 |
-| confidence | FLOAT | 置信度 |
-| location | VARCHAR(255) | 位置 |
-| screenshot_path | VARCHAR(512) | 截图路径 |
-| video_clip_path | VARCHAR(512) | 视频路径 |
-| handled | BOOLEAN | 是否已处理 |
-| created_at | DATETIME | 创建时间 |
+
+| 字段                | 类型           | 说明    |
+| ----------------- | ------------ | ----- |
+| id                | INT          | 自增主键  |
+| camera\_id        | INT          | 摄像头ID |
+| anomaly\_type     | VARCHAR(50)  | 异常类型  |
+| confidence        | FLOAT        | 置信度   |
+| location          | VARCHAR(255) | 位置    |
+| screenshot\_path  | VARCHAR(512) | 截图路径  |
+| video\_clip\_path | VARCHAR(512) | 视频路径  |
+| handled           | BOOLEAN      | 是否已处理 |
+| created\_at       | DATETIME     | 创建时间  |
 
 ## 注意事项
 
@@ -299,6 +303,7 @@ await api.post(`/events/${eventId}/handle`, { handled: true })
 ## 更新日志
 
 ### v2.0.0 (2024-03-13)
+
 - ✨ 架构升级为三层架构 (routes → services → models)
 - ✨ 使用 Flask-SQLAlchemy ORM 替代原生 SQL
 - ✨ 支持 MySQL 数据库
@@ -308,5 +313,7 @@ await api.post(`/events/${eventId}/handle`, { handled: true })
 - 📝 完善文档和注释
 
 ### v1.0.0
+
 - 初始版本
 - 基础视频流接入和YOLO检测功能
+

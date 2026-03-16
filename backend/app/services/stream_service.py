@@ -5,7 +5,7 @@
 import cv2
 import time
 import os
-from typing import Optional, Dict, Any, Callable
+from typing import Optional, Dict, Any, Callable, List
 from threading import Thread, Lock
 
 from app.models import db, Camera

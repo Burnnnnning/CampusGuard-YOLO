@@ -1,10 +1,6 @@
-"""
-应用启动文件
-"""
 from app import create_app
 from app.config import Config
 
-# 创建应用实例
 app = create_app()
 
 if __name__ == '__main__':
@@ -41,10 +37,4 @@ if __name__ == '__main__':
     print("  - GET  /events/statistics        事件统计")
     print("=" * 60)
 
-    # 运行应用
-    app.run(
-        host='0.0.0.0',
-        port=5000,
-        threaded=True,
-        debug=Config.DEBUG
-    )
+    app.run(debug=Config.DEBUG, host='0.0.0.0', port=5000, threaded=True)

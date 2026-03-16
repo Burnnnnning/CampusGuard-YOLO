@@ -20,6 +20,5 @@ Pillow==10.1.0
 ultralytics==8.1.0
 
 # 工具库
-python-dotenv==1.0.0
 gunicorn==21.2.0            # 生产环境 WSGI 服务器
 eventlet==0.33.3            # 异步支持

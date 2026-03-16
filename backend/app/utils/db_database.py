@@ -1,7 +1,7 @@
 """
 数据库工具 - 数据库初始化和会话管理
 """
-from app.models import db
+from app.models import db, init_system_config
 
 
 def init_database(app):
@@ -15,7 +15,9 @@ def init_database(app):
 
     with app.app_context():
         db.create_all()
+        init_system_config()
         print("[数据库] 数据库表初始化完成")
+        print("[数据库] 系统配置初始化完成")
 
 
 def get_db():

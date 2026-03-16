@@ -2,7 +2,7 @@
 自定义 JSON 编码器 - 处理 SQLAlchemy 对象序列化
 """
 import decimal
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from flask.json.provider import DefaultJSONProvider
 
 
@@ -14,6 +14,10 @@ class CustomJSONProvider(DefaultJSONProvider):
 
     def default(self, obj):
         """处理特殊类型的序列化"""
+
+        # 处理 timedelta
+        if isinstance(obj, timedelta):
+            return str(obj)
 
         # 处理 SQLAlchemy 模型对象
         if hasattr(obj, 'to_dict'):
