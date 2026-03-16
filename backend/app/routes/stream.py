@@ -263,6 +263,55 @@ def get_model_classes_info():
             'normal_classes': get_normal_classes(),
             'class_count': len(get_model_classes())
         }, message='获取模型类别信息成功'))
-
     except Exception as e:
         return jsonify(make_response_error(500, '获取模型类别信息失败', str(e)))
+
+
+@stream_bp.route('/videos/<int:camera_id>/play', methods=['GET'])
+def play_video(camera_id: int):
+    """
+    播放视频文件（原始视频，不带检测标注）
+
+    URL Param:
+        camera_id: 摄像头ID
+
+    Returns:
+        视频流（原始视频）
+    """
+    try:
+        processor = stream_service.get_stream(camera_id)
+        if not processor:
+            return jsonify(make_response_error(400, '视频流不存在'))
+        
+        if not processor.is_video_file:
+            return jsonify(make_response_error(400, '该摄像头不是视频文件模式'))
+        
+        return Response(_generate_video_stream(camera_id),
+                       mimetype='multipart/x-mixed-replace; boundary=frame')
+    except Exception as e:
+        return jsonify(make_response_error(500, '播放失败', str(e)))
+
+
+def _generate_video_stream(camera_id: int):
+    """生成原始视频流（不带检测标注）"""
+    processor = stream_service.get_stream(camera_id)
+    if not processor:
+        return
+    
+    cap = processor.cap
+    if not cap:
+        return
+    
+    try:
+        while True:
+            ret, frame = cap.read()
+            if not ret:
+                break
+            
+            _, buffer = cv2.imencode('.jpg', frame)
+            yield (b'--frame\r\n'
+                   b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+    except GeneratorExit:
+        pass
+    finally:
+        pass
