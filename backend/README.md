@@ -91,14 +91,17 @@ mysql -u root -p -e "CREATE DATABASE yolo_detection CHARACTER SET utf8mb4 COLLAT
 # 导入初始化脚本
 mysql -u root -p yolo_detection < database/init.sql
 
-# 配置环境变量（复制 .env.example 为 .env 并修改）
-cp .env.example .env
-# 编辑 .env 文件，设置 MySQL 连接信息
+# 配置环境变量
+# 通过设置系统环境变量来配置数据库连接信息
+# 例如在 Windows 上：
+# set MYSQL_USER=root
+# set MYSQL_PASSWORD=your-password
+# set MYSQL_HOST=localhost
+# set MYSQL_PORT=3306
+# set MYSQL_DATABASE=yolo_detection
+# 或者使用 DATABASE_URL
+# set DATABASE_URL=mysql+pymysql://root:password@localhost:3306/yolo_detection?charset=utf8mb4
 ```
-
-#### 使用 SQLite (开发环境)
-
-无需配置，系统会自动使用 `detection.db`
 
 ### 3. 放置模型文件
 
@@ -255,7 +258,6 @@ await api.post(`/events/${eventId}/handle`, { handled: true })
 | 变量名             | 说明         | 默认值             |
 | --------------- | ---------- | --------------- |
 | SECRET\_KEY     | Flask密钥    | 需修改             |
-| FLASK\_ENV      | 运行环境       | development     |
 | MYSQL\_USER     | MySQL用户名   | root            |
 | MYSQL\_PASSWORD | MySQL密码    | 需修改             |
 | MYSQL\_HOST     | MySQL地址    | localhost       |
