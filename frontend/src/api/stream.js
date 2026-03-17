@@ -1,6 +1,4 @@
-import request from './index'
-
-// ========== 视频检测（支持 RTSP 和本地视频文件） ==========
+import http from './index';
 
 /**
  * 启动视频检测
@@ -11,12 +9,12 @@ import request from './index'
  * @returns {Promise}
  */
 export function startStream(cameraId, source, location, isVideoFile = false) {
-  return request.post('/stream/start', {
-    camera_id: cameraId,
-    source: source,
-    location: location,
-    is_video_file: isVideoFile
-  })
+    return http.post('/stream/start', {
+        camera_id: cameraId,
+        source: source,
+        location: location,
+        is_video_file: isVideoFile
+    });
 }
 
 /**
@@ -25,7 +23,7 @@ export function startStream(cameraId, source, location, isVideoFile = false) {
  * @returns {Promise}
  */
 export function stopStream(cameraId) {
-  return request.post(`/stream/${cameraId}/stop`)
+    return http.post(`/stream/${cameraId}/stop`);
 }
 
 /**
@@ -34,8 +32,8 @@ export function stopStream(cameraId) {
  * @returns {string} MJPEG流地址
  */
 export function getStreamUrl(cameraId) {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000'
-  return `${baseUrl}/api/stream/${cameraId}/feed`
+    const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000';
+    return `${baseUrl}/api/stream/${cameraId}/feed`;
 }
 
 /**
@@ -45,8 +43,8 @@ export function getStreamUrl(cameraId) {
  * @returns {string} MJPEG流地址
  */
 export function getVideoFeedUrl(videoName, cameraId = 0) {
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000'
-  return `${baseUrl}/api/stream/${cameraId}/feed`
+    const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000';
+    return `${baseUrl}/api/stream/${cameraId}/feed`;
 }
 
 /**
@@ -54,7 +52,7 @@ export function getVideoFeedUrl(videoName, cameraId = 0) {
  * @returns {Promise}
  */
 export function getStreamStatus() {
-  return request.get('/stream/status')
+    return http.get('/stream/status');
 }
 
 /**
@@ -63,7 +61,7 @@ export function getStreamStatus() {
  * @returns {Promise}
  */
 export function checkStreamStatus(cameraId) {
-  return request.get(`/stream/${cameraId}/status`)
+    return http.get(`/stream/${cameraId}/status`);
 }
 
 /**
@@ -72,7 +70,7 @@ export function checkStreamStatus(cameraId) {
  * @returns {Promise}
  */
 export function listVideoFiles(directory = null) {
-  return request.get('/stream/videos/list', { directory })
+    return http.get('/stream/videos/list', { directory });
 }
 
 /**
@@ -81,7 +79,7 @@ export function listVideoFiles(directory = null) {
  * @returns {Promise}
  */
 export function getVideoAnomalies(cameraId) {
-  return request.get(`/stream/videos/${cameraId}/anomalies`)
+    return http.get(`/stream/videos/${cameraId}/anomalies`);
 }
 
 /**
@@ -89,5 +87,5 @@ export function getVideoAnomalies(cameraId) {
  * @returns {Promise}
  */
 export function getModelClasses() {
-  return request.get('/stream/model/classes')
+    return http.get('/stream/model/classes');
 }

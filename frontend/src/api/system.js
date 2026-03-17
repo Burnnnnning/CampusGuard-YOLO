@@ -1,11 +1,11 @@
-import request from './index'
+import http from './index';
 
 /**
  * 获取系统信息
  * @returns {Promise}
  */
 export function getSystemInfo() {
-  return request.get('/info')
+    return http.get('/info');
 }
 
 /**
@@ -13,7 +13,7 @@ export function getSystemInfo() {
  * @returns {Promise}
  */
 export function healthCheck() {
-  return request.get('/health')
+    return http.get('/health');
 }
 
 /**
@@ -21,5 +21,5 @@ export function healthCheck() {
  * @returns {Promise}
  */
 export function getSystemStats() {
-  return request.get('/stats')
+    return http.get('/stats');
 }

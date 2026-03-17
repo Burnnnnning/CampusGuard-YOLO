@@ -1,4 +1,4 @@
-import request from './index'
+import http from './index';
 
 /**
  * 查询异常事件
@@ -12,7 +12,7 @@ import request from './index'
  * @returns {Promise}
  */
 export function getEvents(params = {}) {
-  return request.get('/events', { params })
+    return http.get('/events', { params });
 }
 
 /**
@@ -21,7 +21,7 @@ export function getEvents(params = {}) {
  * @returns {Promise}
  */
 export function getEvent(eventId) {
-  return request.get(`/events/${eventId}`)
+    return http.get(`/events/${eventId}`);
 }
 
 /**
@@ -30,7 +30,7 @@ export function getEvent(eventId) {
  * @returns {Promise}
  */
 export function getLatestEvents(limit = 5) {
-  return request.get('/events', { params: { limit } })
+    return http.get('/events', { params: { limit } });
 }
 
 /**
@@ -41,13 +41,13 @@ export function getLatestEvents(limit = 5) {
  * @returns {Promise}
  */
 export function getEventsByTimeRange(startTime, endTime, otherParams = {}) {
-  return request.get('/events', {
-    params: {
-      start_time: startTime,
-      end_time: endTime,
-      ...otherParams
-    }
-  })
+    return http.get('/events', {
+        params: {
+            start_time: startTime,
+            end_time: endTime,
+            ...otherParams
+        }
+    });
 }
 
 /**
@@ -55,8 +55,8 @@ export function getEventsByTimeRange(startTime, endTime, otherParams = {}) {
  * @returns {Promise}
  */
 export function getTodayAlerts() {
-  const today = new Date()
-  const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString()
-  const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString()
-  return getEventsByTimeRange(startOfDay, endOfDay)
+    const today = new Date();
+    const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
+    const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
+    return getEventsByTimeRange(startOfDay, endOfDay);
 }

@@ -82,11 +82,7 @@ export function formatConfidence(confidence) {
 export function getAnomalyTypeTagType(type) {
   const typeMap = {
     '摔倒': 'danger',
-    '人群聚集': 'warning',
-    '打架': 'danger',
-    '入侵': 'warning',
-    '奔跑': 'warning',
-    '站立人员': 'success'  // 正常状态
+    '人群聚集': 'warning'
   }
   return typeMap[type] || 'info'
 }
@@ -99,11 +95,7 @@ export function getAnomalyTypeTagType(type) {
 export function getAnomalyTypeColor(type) {
   const colorMap = {
     '摔倒': '#F56C6C',
-    '人群聚集': '#E6A23C',
-    '打架': '#F56C6C',
-    '入侵': '#E6A23C',
-    '奔跑': '#E6A23C',
-    '站立人员': '#67C23A'
+    '人群聚集': '#E6A23C'
   }
   return colorMap[type] || '#909399'
 }

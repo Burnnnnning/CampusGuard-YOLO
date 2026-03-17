@@ -61,20 +61,6 @@ export const ANOMALY_TYPES = {
     tagType: 'warning',
     level: 'high',
     levelText: '重要告警'
-  },
-  fight: {
-    value: '打架',
-    label: '打架',
-    tagType: 'danger',
-    level: 'critical',
-    levelText: '严重告警'
-  },
-  intrusion: {
-    value: '入侵',
-    label: '入侵',
-    tagType: 'warning',
-    level: 'high',
-    levelText: '重要告警'
   }
 }
 
