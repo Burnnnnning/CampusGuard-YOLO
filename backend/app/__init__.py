@@ -6,7 +6,7 @@ from flask_cors import CORS
 from .config import Config
 from .models import db
 from .routes import stream_bp, events_bp, system_bp
-from .utils.my_custom_json_encoder import SQLAJSONEncoder
+from .utils.my_custom_json_encoder import CustomJSONProvider
 
 
 def create_app():
@@ -21,6 +21,6 @@ def create_app():
 
     CORS(app)
 
-    app.json_encoder = SQLAJSONEncoder
+    app.json = CustomJSONProvider(app)
 
     return app
