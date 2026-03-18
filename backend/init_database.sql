@@ -1,3 +1,5 @@
+CREATE DATABASE yolo_detection;
+
 USE yolo_detection;
 
 DROP TABLE IF EXISTS events;

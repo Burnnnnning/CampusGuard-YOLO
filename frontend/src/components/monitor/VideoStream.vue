@@ -16,7 +16,7 @@
       <div class="stream-actions">
         <el-button
           :type="isRunning ? 'danger' : 'primary'"
-          :icon="isRunning ? 'VideoPause' : 'VideoPlay'"
+          :icon="isRunning ? VideoPause : VideoPlay"
           :loading="isLoading"
           size="small"
           @click="toggleStream"
@@ -59,6 +59,9 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import {
+  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose
+} from '@element-plus/icons-vue'
 import {
   startStream as apiStartStream,
   stopStream as apiStopStream,

@@ -7,8 +7,8 @@ import http from './index';
  * @param {string} params.anomaly_type 事件类型（可选）
  * @param {string} params.start_time 开始时间 ISO格式（可选）
  * @param {string} params.end_time 结束时间 ISO格式（可选）
- * @param {number} params.limit 返回数量限制（可选）
- * @param {number} params.offset 分页偏移量（可选）
+ * @param {number} params.page 页码（默认1）
+ * @param {number} params.page_size 每页数量（默认20）
  * @returns {Promise}
  */
 export function getEvents(params = {}) {
@@ -25,12 +25,21 @@ export function getEvent(eventId) {
 }
 
 /**
- * 获取最新事件（用于实时告警检测）
- * @param {number} limit 返回数量，默认5条
+ * 获取最近事件
+ * @param {number} limit 返回数量，默认10条
  * @returns {Promise}
  */
-export function getLatestEvents(limit = 5) {
-    return http.get('/events', { params: { limit } });
+export function getRecentEvents(limit = 10) {
+    return http.get('/events/recent', { params: { limit } });
+}
+
+/**
+ * 获取最新事件（别名）
+ * @param {number} limit 返回数量，默认10条
+ * @returns {Promise}
+ */
+export function getLatestEvents(limit = 10) {
+    return getRecentEvents(limit);
 }
 
 /**
@@ -59,4 +68,71 @@ export function getTodayAlerts() {
     const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
     const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
     return getEventsByTimeRange(startOfDay, endOfDay);
+}
+
+/**
+ * 删除事件
+ * @param {number} eventId 事件ID
+ * @returns {Promise}
+ */
+export function deleteEvent(eventId) {
+    return http.delete(`/events/${eventId}`);
+}
+
+/**
+ * 获取事件截图
+ * @param {number} eventId 事件ID
+ * @returns {string} 截图URL
+ */
+export function getEventScreenshotUrl(eventId) {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000';
+    return `${baseUrl}/api/events/${eventId}/screenshot`;
+}
+
+/**
+ * 获取事件统计信息
+ * @param {number} days 统计天数（默认7）
+ * @returns {Promise}
+ */
+export function getEventStatistics(days = 7) {
+    return http.get('/events/statistics', { params: { days } });
+}
+
+/**
+ * 获取所有事件类型
+ * @returns {Promise}
+ */
+export function getEventTypes() {
+    return http.get('/events/types');
+}
+
+/**
+ * 获取所有事件位置
+ * @returns {Promise}
+ */
+export function getEventLocations() {
+    return http.get('/events/locations');
+}
+
+/**
+ * 获取警报摘要
+ * @param {number} hours 统计小时数（默认24）
+ * @returns {Promise}
+ */
+export function getAlertsSummary(hours = 24) {
+    return http.get('/alerts/summary', { params: { hours } });
+}
+
+/**
+ * 导出事件数据
+ * @param {Object} params 导出参数
+ * @param {string} params.start_time 开始时间
+ * @param {string} params.end_time 结束时间
+ * @param {string} params.format 导出格式（json, csv）
+ * @param {number} params.camera_id 摄像头ID（可选）
+ * @param {string} params.anomaly_type 异常类型（可选）
+ * @returns {Promise}
+ */
+export function exportEvents(params) {
+    return http.post('/events/export', params);
 }

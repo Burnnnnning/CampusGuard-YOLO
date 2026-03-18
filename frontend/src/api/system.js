@@ -5,7 +5,7 @@ import http from './index';
  * @returns {Promise}
  */
 export function getSystemInfo() {
-    return http.get('/info');
+    return http.get('/system/info');
 }
 
 /**
@@ -13,7 +13,7 @@ export function getSystemInfo() {
  * @returns {Promise}
  */
 export function healthCheck() {
-    return http.get('/health');
+    return http.get('/system/health');
 }
 
 /**
@@ -21,5 +21,29 @@ export function healthCheck() {
  * @returns {Promise}
  */
 export function getSystemStats() {
-    return http.get('/stats');
+    return http.get('/system/statistics');
+}
+
+/**
+ * 获取系统运行状态
+ * @returns {Promise}
+ */
+export function getSystemStatus() {
+    return http.get('/system/status');
+}
+
+/**
+ * 获取系统配置
+ * @returns {Promise}
+ */
+export function getSystemConfig() {
+    return http.get('/system/config');
+}
+
+/**
+ * 获取数据库状态
+ * @returns {Promise}
+ */
+export function getDatabaseStatus() {
+    return http.get('/system/databases/status');
 }

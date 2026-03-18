@@ -98,6 +98,32 @@ def stop_stream(camera_id: int):
         return jsonify(make_response_data(message=f"停止失败: {e}", code=500)), 500
 
 
+@stream_bp.route('/api/streams/status', methods=['GET'])
+def get_all_stream_status():
+    """
+    获取所有视频流的状态
+
+    Returns:
+        JSON: 所有流状态信息
+    """
+    try:
+        all_cameras = stream_service.get_all_cameras()
+        status_list = []
+        for camera in all_cameras:
+            camera_id = camera.get('camera_id')
+            status = stream_service.get_stream_status(camera_id)
+            status_list.append({
+                'camera_id': camera_id,
+                'location': camera.get('location'),
+                'status': 'running' if status and status.get('is_running') else 'stopped',
+                'rtsp_url': camera.get('rtsp_url')
+            })
+        return jsonify(make_response_data(data=status_list))
+    except Exception as e:
+        logger.error(f"获取所有流状态失败: {e}")
+        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
+
+
 @stream_bp.route('/api/streams/<int:camera_id>/status', methods=['GET'])
 def get_stream_status(camera_id: int):
     """
@@ -367,4 +393,118 @@ def get_detection_classes():
         }))
     except Exception as e:
         logger.error(f"获取检测类别失败: {e}")
+        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
+
+
+@stream_bp.route('/api/streams/<int:camera_id>/feed', methods=['GET'])
+def get_stream_feed(camera_id: int):
+    """
+    获取MJPEG视频流（用于前端img标签显示）
+
+    Args:
+        camera_id: 摄像头ID
+
+    Returns:
+        Response: MJPEG流
+    """
+    def generate_frames():
+        while True:
+            try:
+                frame = stream_service.get_latest_frame(camera_id)
+                if frame is not None:
+                    detections = stream_service.get_latest_detections(camera_id)
+                    annotated_frame = detector.draw_detections(frame, detections)
+                    ret, buffer = cv2.imencode('.jpg', annotated_frame)
+                    if ret:
+                        yield (b'--frame\r\n'
+                               b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+                import time
+                time.sleep(0.033)
+            except Exception as e:
+                logger.error(f"生成视频帧失败: {e}")
+                break
+
+    try:
+        status = stream_service.get_stream_status(camera_id)
+        if not status or not status.get('is_running'):
+            return jsonify(make_response_data(message="流未启动", code=404)), 404
+
+        return Response(
+            generate_frames(),
+            mimetype='multipart/x-mixed-replace; boundary=frame',
+            headers={
+                'Cache-Control': 'no-store, no-cache, must-revalidate',
+                'Pragma': 'no-cache',
+                'Access-Control-Allow-Origin': '*'
+            }
+        )
+    except Exception as e:
+        logger.error(f"获取视频流失败: {e}")
+        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
+
+
+@stream_bp.route('/api/streams/videos/list', methods=['GET'])
+def list_video_files():
+    """
+    列出可用的视频文件
+
+    Query Parameters:
+        directory: 指定目录路径（可选）
+
+    Returns:
+        JSON: 视频文件列表
+    """
+    import os
+    try:
+        directory = request.args.get('directory')
+        if directory is None:
+            directory = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'videos')
+
+        if not os.path.exists(directory):
+            os.makedirs(directory, exist_ok=True)
+            return jsonify(make_response_data(data=[]))
+
+        video_extensions = {'.mp4', '.avi', '.mov', '.mkv', '.flv', '.wmv'}
+        video_files = []
+
+        for filename in os.listdir(directory):
+            ext = os.path.splitext(filename)[1].lower()
+            if ext in video_extensions:
+                filepath = os.path.join(directory, filename)
+                video_files.append({
+                    'name': filename,
+                    'path': filepath,
+                    'size': os.path.getsize(filepath),
+                    'modified_time': datetime.fromtimestamp(os.path.getmtime(filepath)).isoformat()
+                })
+
+        return jsonify(make_response_data(data=video_files))
+    except Exception as e:
+        logger.error(f"列出视频文件失败: {e}")
+        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
+
+
+@stream_bp.route('/api/streams/videos/<int:camera_id>/anomalies', methods=['GET'])
+def get_video_anomalies(camera_id: int):
+    """
+    获取指定视频的异常检测结果
+
+    Args:
+        camera_id: 摄像头ID
+
+    Returns:
+        JSON: 异常事件列表
+    """
+    try:
+        from app.services.event_service import event_service
+
+        events = event_service.search_events(
+            camera_id=camera_id,
+            page=1,
+            page_size=100
+        )
+
+        return jsonify(make_response_data(data=events))
+    except Exception as e:
+        logger.error(f"获取视频异常失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500

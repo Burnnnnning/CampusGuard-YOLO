@@ -15,9 +15,9 @@ def create_app():
 
     db.init_app(app)
 
-    app.register_blueprint(stream_bp, url_prefix='/stream')
-    app.register_blueprint(events_bp, url_prefix='/events')
-    app.register_blueprint(system_bp, url_prefix='/system')
+    app.register_blueprint(stream_bp)
+    app.register_blueprint(events_bp)
+    app.register_blueprint(system_bp)
 
     CORS(app)
 

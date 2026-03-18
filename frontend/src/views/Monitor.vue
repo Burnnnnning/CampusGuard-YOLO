@@ -126,7 +126,7 @@ import {
 import AppLayout from '@/components/common/AppLayout.vue'
 import VideoStream from '@/components/monitor/VideoStream.vue'
 import AlertDialog from '@/components/common/AlertDialog.vue'
-import { getStreamStatus } from '@/api/stream'
+import { getStreamStatus, listVideoFiles } from '@/api/stream'
 import { getLatestEvents, getTodayAlerts } from '@/api/event'
 import { healthCheck } from '@/api/system'
 import {
@@ -234,7 +234,7 @@ const handleAddCamera = async () => {
 
   // 加载可用视频文件列表
   try {
-    const response = await import('@/api/stream').then(m => m.listVideoFiles())
+    const response = await listVideoFiles()
     availableVideos.value = response?.data || []
   } catch (error) {
     console.warn('获取视频列表失败:', error)
@@ -333,7 +333,7 @@ const checkSystemHealth = async () => {
 const refreshAlerts = async () => {
   try {
     const response = await getLatestEvents(10)
-    recentAlerts.value = response || []
+    recentAlerts.value = response?.data || []
   } catch (error) {
     console.warn('获取最新告警失败:', error)
   }
@@ -343,7 +343,7 @@ const refreshAlerts = async () => {
 const refreshTodayAlerts = async () => {
   try {
     const response = await getTodayAlerts()
-    todayAlerts.value = response?.length || 0
+    todayAlerts.value = response?.data?.length || 0
   } catch (error) {
     console.warn('获取今日告警统计失败:', error)
   }
@@ -353,9 +353,10 @@ const refreshTodayAlerts = async () => {
 const refreshStreamStatus = async () => {
   try {
     const response = await getStreamStatus()
-    // 根据返回的活跃流数量更新状态
-    if (response?.active_streams !== undefined) {
-      activeStreamCount.value = response.active_streams
+    // 根据返回的数据更新状态
+    if (response?.data) {
+      // 后端返回的是数组，统计运行中的流
+      activeStreamCount.value = response.data.filter(s => s.status === 'running').length
     }
   } catch (error) {
     console.warn('获取流状态失败:', error)
