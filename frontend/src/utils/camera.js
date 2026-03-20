@@ -1,42 +1,30 @@
 /**
- * 摄像头相关工具函数
+ * 摄像头相关工具函数 - 单摄像头模式
  */
 import { CAMERA_CONFIG } from '@/constants'
 
 /**
  * 获取摄像头名称
- * @param {number} cameraId 摄像头ID
  * @returns {string}
  */
-export function getCameraName(cameraId) {
-  const camera = CAMERA_CONFIG.cameraOptions.find(c => c.id === cameraId)
-  return camera ? camera.name : `摄像头 ${cameraId}`
+export function getCameraName() {
+  return CAMERA_CONFIG.DEFAULT_CAMERA.location || '默认摄像头'
 }
 
 /**
  * 获取摄像头配置
- * @param {number} cameraId 摄像头ID
- * @returns {Object|null}
+ * @returns {Object}
  */
-export function getCameraConfig(cameraId) {
-  return CAMERA_CONFIG.defaultCameras.find(c => c.id === cameraId) || null
+export function getCameraConfig() {
+  return CAMERA_CONFIG.DEFAULT_CAMERA
 }
 
 /**
- * 获取所有摄像头列表
- * @returns {Array}
+ * 获取摄像头源
+ * @returns {string}
  */
-export function getAllCameras() {
-  return [...CAMERA_CONFIG.cameraOptions]
-}
-
-/**
- * 生成下一个可用的摄像头ID
- * @returns {number}
- */
-export function getNextCameraId() {
-  const maxId = CAMERA_CONFIG.defaultCameras.reduce((max, cam) => Math.max(max, cam.id), 0)
-  return maxId + 1
+export function getCameraSource() {
+  return CAMERA_CONFIG.DEFAULT_CAMERA.source
 }
 
 /**
@@ -47,4 +35,15 @@ export function getNextCameraId() {
 export function isValidRtspUrl(rtspUrl) {
   const rtspRegex = /^rtsp:\/\/[a-zA-Z0-9._~%!$&'()*+,;=:@/]+$/
   return rtspRegex.test(rtspUrl)
+}
+
+/**
+ * 验证视频文件路径
+ * @param {string} path 文件路径
+ * @returns {boolean}
+ */
+export function isValidVideoPath(path) {
+  const videoExtensions = ['.mp4', '.avi', '.mov', '.mkv', '.flv', '.wmv']
+  const ext = path.toLowerCase().slice(path.lastIndexOf('.'))
+  return videoExtensions.includes(ext)
 }

@@ -3,7 +3,7 @@
     <div class="stream-header">
       <div class="camera-info">
         <el-icon class="camera-icon"><VideoCamera /></el-icon>
-        <span class="camera-name">{{ location || `摄像头 ${cameraId}` }}</span>
+        <span class="camera-name">{{ location || '默认摄像头' }}</span>
         <el-tag
           :type="statusTagType"
           size="small"
@@ -11,6 +11,14 @@
           class="status-tag"
         >
           {{ statusText }}
+        </el-tag>
+        <el-tag
+          v-if="sourceType"
+          :type="sourceType === 'rtsp' ? 'warning' : 'success'"
+          size="small"
+          effect="plain"
+        >
+          {{ sourceType === 'rtsp' ? 'RTSP流' : '视频文件' }}
         </el-tag>
       </div>
       <div class="stream-actions">
@@ -30,7 +38,7 @@
       <div v-if="isRunning" class="video-wrapper">
         <img
           :src="streamUrl"
-          :alt="`摄像头 ${cameraId} 实时画面`"
+          alt="实时画面"
           class="video-feed"
           @load="onStreamLoad"
           @error="onStreamError"
@@ -65,15 +73,10 @@ import {
 import {
   startStream as apiStartStream,
   stopStream as apiStopStream,
-  getStreamUrl,
-  getVideoFeedUrl
+  getStreamUrl
 } from '@/api/stream'
 
 const props = defineProps({
-  cameraId: {
-    type: Number,
-    required: true
-  },
   source: {
     type: String,
     default: ''
@@ -94,13 +97,10 @@ const props = defineProps({
     type: Boolean,
     default: true
   },
-  isVideoFile: {
-    type: Boolean,
-    default: false
-  },
-  videoFile: {
+  sourceType: {
     type: String,
-    default: ''
+    default: 'file',
+    validator: (value) => ['rtsp', 'file'].includes(value)
   }
 })
 
@@ -117,9 +117,7 @@ let frameCount = 0
 let lastFrameTime = Date.now()
 
 const streamUrl = computed(() => {
-  // 统一使用 camera_id 获取流
-  const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000'
-  return `${baseUrl}/api/stream/${props.cameraId}/feed`
+  return getStreamUrl()
 })
 
 const statusText = computed(() => {
@@ -143,7 +141,6 @@ const placeholderText = computed(() => {
   return '请先配置视频源'
 })
 
-// 启动视频流
 const startStream = async () => {
   if (!props.source) {
     ElMessage.warning('请先配置视频源')
@@ -155,45 +152,41 @@ const startStream = async () => {
   errorMessage.value = ''
 
   try {
-    await apiStartStream(props.cameraId, props.source, props.location, props.isVideoFile)
+    await apiStartStream(props.source, props.location, props.sourceType)
 
     isRunning.value = true
     isLoading.value = false
-    emit('started', props.cameraId)
+    emit('started')
 
-    // RTSP 模式才显示 FPS
-    if (!props.isVideoFile) {
+    if (props.sourceType === 'rtsp') {
       startFpsCounter()
     }
   } catch (error) {
     isLoading.value = false
     hasError.value = true
     errorMessage.value = error.message || '启动失败'
-    emit('error', { cameraId: props.cameraId, error: errorMessage.value })
+    emit('error', { error: errorMessage.value })
     ElMessage.error(errorMessage.value)
   }
 }
 
-// 停止视频流
 const stopStream = async () => {
   try {
-    await apiStopStream(props.cameraId)
+    await apiStopStream()
 
-    // RTSP 模式才停止 FPS 计数器
-    if (!props.isVideoFile) {
+    if (props.sourceType === 'rtsp') {
       stopFpsCounter()
     }
 
     isRunning.value = false
     hasError.value = false
     errorMessage.value = ''
-    emit('stopped', props.cameraId)
+    emit('stopped')
   } catch (error) {
     ElMessage.error('停止失败: ' + error.message)
   }
 }
 
-// 切换视频流状态
 const toggleStream = () => {
   if (isRunning.value) {
     stopStream()
@@ -202,21 +195,18 @@ const toggleStream = () => {
   }
 }
 
-// 视频流加载成功
 const onStreamLoad = () => {
   hasError.value = false
   errorMessage.value = ''
   frameCount++
 }
 
-// 视频流加载失败
 const onStreamError = () => {
   hasError.value = true
   errorMessage.value = '视频流加载失败'
-  emit('error', { cameraId: props.cameraId, error: errorMessage.value })
+  emit('error', { error: errorMessage.value })
 }
 
-// FPS计数器
 const startFpsCounter = () => {
   frameCount = 0
   lastFrameTime = Date.now()
@@ -237,26 +227,22 @@ const stopFpsCounter = () => {
   fps.value = 0
 }
 
-// 设置最后检测到的异常（由父组件调用）
 const setLastAnomaly = (anomaly) => {
   lastAnomaly.value = anomaly
 }
 
-// 暴露方法给父组件
 defineExpose({
   startStream,
   stopStream,
   setLastAnomaly
 })
 
-// 监听autoStart变化
 watch(() => props.autoStart, (newVal) => {
   if (newVal && !isRunning.value) {
     startStream()
   }
 }, { immediate: true })
 
-// 组件卸载时清理
 onUnmounted(() => {
   stopFpsCounter()
 })

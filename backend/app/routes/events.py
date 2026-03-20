@@ -1,13 +1,12 @@
 """
-异常事件相关路由
+异常事件相关路由 - 单摄像头模式
 """
 from flask import Blueprint, request, jsonify, send_file
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 import logging
 
 from app.services.event_service import event_service
-from app.services.stream_service import stream_service
 from app.models import Camera
 from app.utils.response_util import make_response_data
 
@@ -19,11 +18,9 @@ events_bp = Blueprint('events', __name__)
 @events_bp.route('/api/events', methods=['GET'])
 def get_events():
     """
-    多维度查询异常事件
-    支持按时间、地点、事件类型等条件查询
+    查询异常事件
 
     Query Parameters:
-        camera_id: 摄像头ID（可选）
         anomaly_type: 异常类型（可选）
         start_time: 开始时间（可选，ISO格式）
         end_time: 结束时间（可选，ISO格式）
@@ -34,7 +31,6 @@ def get_events():
         JSON: 分页事件列表
     """
     try:
-        camera_id = request.args.get('camera_id', type=int)
         anomaly_type = request.args.get('anomaly_type')
         start_time = request.args.get('start_time')
         end_time = request.args.get('end_time')
@@ -42,7 +38,6 @@ def get_events():
         page_size = request.args.get('page_size', 20, type=int)
 
         result = event_service.search_events(
-            camera_id=camera_id,
             anomaly_type=anomaly_type,
             start_time=start_time,
             end_time=end_time,
@@ -69,7 +64,7 @@ def get_recent_events():
     """
     try:
         limit = request.args.get('limit', 10, type=int)
-        limit = min(limit, 100)  # 最大返回100条
+        limit = min(limit, 100)
 
         events = event_service.get_recent_events(limit=limit)
 
@@ -166,7 +161,7 @@ def get_event_statistics():
     """
     try:
         days = request.args.get('days', 7, type=int)
-        days = min(days, 365)  # 最多统计365天
+        days = min(days, 365)
 
         stats = event_service.get_event_statistics(days=days)
 
@@ -192,20 +187,25 @@ def get_event_types():
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
 
-@events_bp.route('/api/events/locations', methods=['GET'])
-def get_event_locations():
+@events_bp.route('/api/alerts/today', methods=['GET'])
+def get_today_alerts():
     """
-    获取所有事件发生的位置
+    获取今日警报数量
 
     Returns:
-        JSON: 位置列表
+        JSON: 今日警报列表
     """
     try:
-        cameras = Camera.query.all()
-        locations = list(set([c.location for c in cameras if c.location]))
-        return jsonify(make_response_data(data=locations))
+        from datetime import date
+        start_time = date.today().isoformat()
+        result = event_service.search_events(
+            start_time=start_time,
+            page=1,
+            page_size=1000
+        )
+        return jsonify(make_response_data(data=result['events']))
     except Exception as e:
-        logger.error(f"获取事件位置失败: {e}")
+        logger.error(f"获取今日警报失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
 
@@ -222,7 +222,7 @@ def get_alerts_summary():
     """
     try:
         hours = request.args.get('hours', 24, type=int)
-        hours = min(hours, 720)  # 最多统计30天
+        hours = min(hours, 720)
 
         summary = event_service.get_alerts_summary(hours=hours)
 
@@ -230,76 +230,3 @@ def get_alerts_summary():
     except Exception as e:
         logger.error(f"获取警报摘要失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
-
-
-@events_bp.route('/api/alerts/subscribe', methods=['POST'])
-def subscribe_alerts():
-    """
-    注册警报订阅（预留接口）
-
-    实际实现需要使用 WebSocket 或 Server-Sent Events
-
-    Request Body:
-        endpoint: 回调端点
-        filter: 过滤条件（可选）
-
-    Returns:
-        JSON: 注册结果
-    """
-    try:
-        data = request.get_json()
-        endpoint = data.get('endpoint')
-
-        if not endpoint:
-            return jsonify(make_response_data(message="缺少回调端点", code=400)), 400
-
-        # 这里预留接口，实际实现需要结合 WebSocket 或 SSE
-        # event_service.register_alert_callback(callback_function)
-
-        return jsonify(make_response_data(message="订阅成功（WebSocket/SSE 待实现）"))
-    except Exception as e:
-        logger.error(f"订阅警报失败: {e}")
-        return jsonify(make_response_data(message=f"订阅失败: {e}", code=500)), 500
-
-
-@events_bp.route('/api/events/export', methods=['POST'])
-def export_events():
-    """
-    导出事件数据（预留接口）
-
-    Request Body:
-        start_time: 开始时间
-        end_time: 结束时间
-        format: 导出格式（json, csv）
-        camera_id: 摄像头ID（可选）
-        anomaly_type: 异常类型（可选）
-
-    Returns:
-        Response: 导出文件
-    """
-    try:
-        data = request.get_json()
-        start_time = data.get('start_time')
-        end_time = data.get('end_time')
-        export_format = data.get('format', 'json')
-        camera_id = data.get('camera_id')
-        anomaly_type = data.get('anomaly_type')
-
-        if not start_time or not end_time:
-            return jsonify(make_response_data(message="缺少时间参数", code=400)), 400
-
-        # 查询事件数据
-        result = event_service.search_events(
-            camera_id=camera_id,
-            anomaly_type=anomaly_type,
-            start_time=start_time,
-            end_time=end_time,
-            page=1,
-            page_size=10000
-        )
-
-        # 预留接口，实际导出逻辑需要根据格式实现
-        return jsonify(make_response_data(data=result, message="导出数据已获取"))
-    except Exception as e:
-        logger.error(f"导出事件失败: {e}")
-        return jsonify(make_response_data(message=f"导出失败: {e}", code=500)), 500

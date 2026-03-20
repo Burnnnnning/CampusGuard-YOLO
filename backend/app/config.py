@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 应用配置文件 - 集中管理所有配置参数
+单摄像头模式配置
 """
 import os
 
@@ -8,13 +9,11 @@ basedir = os.path.abspath(os.path.dirname(__file__))
 
 
 class Config:
-    """全局配置类 - 所有应用配置的集合"""
+    """全局配置类 - 单摄像头模式配置"""
 
-    # Flask 基础配置
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'yolo-detection-secret-key-change-in-production'
     DEBUG = False
 
-    # 数据库配置
     MYSQL_USER = os.environ.get('MYSQL_USER', 'root')
     MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD', '200401')
     MYSQL_HOST = os.environ.get('MYSQL_HOST', 'localhost')
@@ -27,12 +26,11 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     SQLALCHEMY_ENGINE_OPTIONS = {
-        'pool_size': 10,
+        'pool_size': 5,
         'pool_recycle': 3600,
         'pool_pre_ping': True
     }
 
-    # YOLO 模型配置
     MODEL_PATH = os.path.join(basedir, '..', 'models', 'best.pt')
     CONFIDENCE_THRESHOLD = 0.5
 
@@ -49,12 +47,12 @@ class Config:
         'stand person': '站立人员'
     }
 
-    # 视频流配置
     RTSP_TIMEOUT = 10
-    MAX_STREAMS = 5
     STREAM_FRAME_RATE = 30
 
-    # Web 服务配置
+    DEFAULT_VIDEO_SOURCE = os.path.join(basedir, '..', 'videos', 'video01.mp4')
+    DEFAULT_CAMERA_LOCATION = '默认摄像头'
+
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*')
     JSON_AS_ASCII = False
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
