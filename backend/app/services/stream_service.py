@@ -64,8 +64,10 @@ class StreamService:
         self.last_event_time = {}
         self.event_cooldown = 3.0
         # 待处理事件 - 存储延迟截屏的事件
-        self.pending_events = {}  # {anomaly_type: {'frame': frame, 'detection': detection, 'timer': timer}}
-        self.screenshot_delay = 3.0  # 截屏延迟时间（秒）
+        self.pending_events = {}  # {anomaly_type: {'detection': detection, 'location': location, 'timer': timer}}
+        self.screenshot_delay = 3.0  # 截屏间隔时间（秒）
+        # 持续截屏状态 - 跟踪每种异常类型的持续截屏定时器
+        self.continuous_screenshot_timers = {}  # {anomaly_type: {'timer': timer, 'location': location}}
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None) -> bool:
         """
@@ -135,6 +137,10 @@ class StreamService:
                 pending['timer'].cancel()
         self.pending_events.clear()
         logger.info("已取消所有待处理的延迟截屏任务")
+
+        # 清除所有持续截屏任务
+        self.continuous_screenshot_timers.clear()
+        logger.info("已清除所有持续截屏任务")
 
         if self.stream_thread and self.stream_thread.is_alive():
             self.stream_thread.join(timeout=5)
@@ -256,7 +262,7 @@ class StreamService:
 
     def _schedule_delayed_screenshot(self, anomaly_type: str, frame: np.ndarray, detection: Dict, location: str):
         """
-        安排延迟截屏任务
+        安排持续截屏任务 - 检测到异常后每3秒截一次图，直到不再检测到异常
 
         Args:
             anomaly_type: 异常类型
@@ -264,51 +270,59 @@ class StreamService:
             detection: 检测结果
             location: 位置描述
         """
-        # 如果已有同类型待处理事件，取消之前的定时器并更新帧
-        if anomaly_type in self.pending_events:
-            pending = self.pending_events[anomaly_type]
-            # 取消之前的定时器
-            if pending['timer']:
-                pending['timer'].cancel()
-            # 更新帧和检测结果
-            pending['frame'] = frame
-            pending['detection'] = detection
-            pending['timestamp'] = time.time()
-            logger.debug(f"更新待处理事件: {anomaly_type}, 更新帧")
-        else:
-            # 创建新的待处理事件
-            self.pending_events[anomaly_type] = {
-                'frame': frame,
-                'detection': detection,
-                'location': location,
-                'timestamp': time.time(),
-                'timer': None
-            }
+        # 如果已有同类型的持续截屏任务在运行，不需要重新启动
+        if anomaly_type in self.continuous_screenshot_timers:
+            # 已在持续截屏中，只需更新最后检测时间
+            self.last_event_time[anomaly_type] = time.time()
+            return
 
-        # 创建新的定时器
-        def capture_after_delay():
+        # 启动新的持续截屏任务
+        def continuous_capture():
+            """持续截屏函数"""
             try:
-                # 从待处理事件中获取
-                pending = self.pending_events.get(anomaly_type)
-                if pending:
-                    self.event_queue.put({
-                        'camera_id': 1,
-                        'frame': pending['frame'],
-                        'detection': pending['detection'],
-                        'location': pending['location']
-                    })
-                    # 从待处理列表中移除
-                    del self.pending_events[anomaly_type]
-                    logger.info(f"延迟截屏完成: {anomaly_type}, 延迟 {self.screenshot_delay} 秒")
-            except Exception as e:
-                logger.error(f"延迟截屏任务执行失败: {e}")
+                while anomaly_type in self.continuous_screenshot_timers:
+                    # 获取当前最新帧
+                    latest_frame = self.get_latest_frame()
+                    if latest_frame is not None:
+                        self.event_queue.put({
+                            'camera_id': 1,
+                            'frame': latest_frame,
+                            'detection': detection,
+                            'location': location
+                        })
+                        logger.info(f"持续截屏: {anomaly_type}")
 
-        # 启动延迟定时器
-        timer = threading.Timer(self.screenshot_delay, capture_after_delay)
-        timer.daemon = True
-        timer.start()
-        self.pending_events[anomaly_type]['timer'] = timer
-        logger.info(f"检测到异常: {anomaly_type}, {self.screenshot_delay}秒后截屏")
+                    # 等待3秒
+                    time.sleep(self.screenshot_delay)
+
+                    # 检查是否还在持续截屏列表中（如果不在，说明已经停止）
+                    if anomaly_type not in self.continuous_screenshot_timers:
+                        break
+
+                    # 检查最后检测时间，如果超过冷却时间（5秒没检测到），停止截屏
+                    last_time = self.last_event_time.get(anomaly_type, 0)
+                    if time.time() - last_time > 5.0:
+                        logger.info(f"停止持续截屏: {anomaly_type}, 超过5秒未检测到")
+                        if anomaly_type in self.continuous_screenshot_timers:
+                            del self.continuous_screenshot_timers[anomaly_type]
+                        break
+
+            except Exception as e:
+                logger.error(f"持续截屏任务执行失败: {e}")
+                if anomaly_type in self.continuous_screenshot_timers:
+                    del self.continuous_screenshot_timers[anomaly_type]
+
+        # 启动持续截屏线程
+        capture_thread = threading.Thread(target=continuous_capture, daemon=True)
+        capture_thread.start()
+
+        # 记录持续截屏任务
+        self.continuous_screenshot_timers[anomaly_type] = {
+            'location': location,
+            'thread': capture_thread
+        }
+        self.last_event_time[anomaly_type] = time.time()
+        logger.info(f"启动持续截屏: {anomaly_type}, 每{self.screenshot_delay}秒截一次")
 
     def _detection_worker(self, location: str):
         """检测线程 - 独立运行YOLO检测"""
