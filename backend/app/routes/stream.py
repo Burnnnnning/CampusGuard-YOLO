@@ -229,9 +229,12 @@ def list_video_files():
     """
     import os
     try:
+        backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+        videos_dir = os.path.join(backend_dir, 'videos')
+        
         directory = request.args.get('directory')
         if directory is None:
-            directory = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'videos')
+            directory = videos_dir
 
         if not os.path.exists(directory):
             os.makedirs(directory, exist_ok=True)
@@ -244,9 +247,10 @@ def list_video_files():
             ext = os.path.splitext(filename)[1].lower()
             if ext in video_extensions:
                 filepath = os.path.join(directory, filename)
+                rel_path = os.path.relpath(filepath, backend_dir)
                 video_files.append({
                     'name': filename,
-                    'path': filepath,
+                    'path': rel_path.replace('\\', '/'),
                     'size': os.path.getsize(filepath),
                     'modified_time': datetime.fromtimestamp(os.path.getmtime(filepath)).isoformat()
                 })

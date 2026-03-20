@@ -33,7 +33,7 @@ class Camera(db.Model):
         if not camera:
             camera = Camera(
                 camera_id=1,
-                rtsp_url='d:/Desktop/GraduationProjectCode/backend/videos/video01.mp4',
+                rtsp_url='videos/video01.mp4',
                 location='默认摄像头',
                 status='stopped',
                 source_type='file'

@@ -13,7 +13,7 @@
         </div>
 
         <div class="single-stream-container">
-          <VideoStream 
+          <VideoStream
             :source="cameraSource"
             :location="cameraLocation"
             :auto-start="false"
@@ -22,6 +22,7 @@
             @stopped="handleStreamStopped"
             @anomaly="handleAnomaly"
             @error="handleStreamError"
+            @config-updated="handleConfigUpdated"
             ref="streamRef"
           />
         </div>
@@ -134,6 +135,12 @@ const handleViewAlert = (alert) => {
 
 const handleAlertConfirm = () => {
   unreadAlerts.value = Math.max(0, unreadAlerts.value - 1)
+}
+
+const handleConfigUpdated = (config) => {
+  cameraSource.value = config.source
+  cameraLocation.value = config.location
+  cameraSourceType.value = config.sourceType
 }
 
 const goToHistory = () => {

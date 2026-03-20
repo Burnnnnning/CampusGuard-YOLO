@@ -27,4 +27,4 @@ CREATE TABLE `events` (
 );
 
 INSERT INTO `camera` (`camera_id`, `rtsp_url`, `location`, `status`, `source_type`) 
-VALUES (1, 'd:/Desktop/GraduationProjectCode/backend/videos/video01.mp4', '默认摄像头', 'stopped', 'file');
+VALUES (1, 'videos/video01.mp4', '默认摄像头', 'stopped', 'file');

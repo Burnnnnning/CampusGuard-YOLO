@@ -10,7 +10,7 @@ export const APP_CONFIG = {
 export const CAMERA_CONFIG = {
   DEFAULT_CAMERA: {
     cameraId: 1,
-    source: 'd:/Desktop/GraduationProjectCode/backend/videos/video01.mp4',
+    source: 'videos/video01.mp4',
     location: '默认摄像头',
     sourceType: 'file',
     videoFile: 'video01.mp4'

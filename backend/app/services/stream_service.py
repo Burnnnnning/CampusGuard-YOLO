@@ -10,6 +10,7 @@ from typing import Dict, Optional
 import logging
 from datetime import datetime
 import queue
+import os
 
 from app.models import Camera, db
 from app.config import Config
@@ -18,7 +19,29 @@ from app.services.event_service import event_service
 
 logger = logging.getLogger(__name__)
 
-# 延迟获取应用实例
+BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+
+
+def resolve_video_source(source: str, source_type: str) -> str:
+    """
+    解析视频源路径
+    
+    Args:
+        source: 视频源路径（可以是相对路径或绝对路径）
+        source_type: 视频源类型 ('rtsp' 或 'file')
+    
+    Returns:
+        解析后的视频源路径
+    """
+    if source_type == 'rtsp':
+        return source
+    
+    if os.path.isabs(source):
+        return source
+    
+    return os.path.join(BACKEND_DIR, source)
+
+
 def get_app():
     """延迟获取 Flask 应用实例，避免循环导入"""
     from app import create_app
@@ -59,34 +82,35 @@ class StreamService:
 
         camera = Camera.get_single_camera()
 
-        rtsp_url = source or camera.rtsp_url
+        video_source = source or camera.rtsp_url
         camera_location = location or camera.location
         video_source_type = source_type or camera.source_type
 
-        if not rtsp_url:
-            rtsp_url = Config.DEFAULT_VIDEO_SOURCE
+        if not video_source:
+            video_source = Config.DEFAULT_VIDEO_SOURCE
             camera_location = Config.DEFAULT_CAMERA_LOCATION
             video_source_type = 'file'
 
+        resolved_source = resolve_video_source(video_source, video_source_type)
         is_video_file = video_source_type == 'file'
 
         self.stop_event = threading.Event()
 
         thread = threading.Thread(
             target=self._process_stream,
-            args=(rtsp_url, camera_location, is_video_file),
+            args=(resolved_source, camera_location, is_video_file),
             daemon=True
         )
         self.stream_thread = thread
         thread.start()
 
-        camera.rtsp_url = rtsp_url
+        camera.rtsp_url = video_source
         camera.location = camera_location
         camera.source_type = video_source_type
         camera.status = 'running'
         db.session.commit()
 
-        logger.info(f"视频流已启动: {rtsp_url}, 类型: {video_source_type}")
+        logger.info(f"视频流已启动: {resolved_source}, 类型: {video_source_type}")
         return True
 
     def stop_stream(self) -> bool:

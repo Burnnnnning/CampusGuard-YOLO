@@ -23,6 +23,14 @@
       </div>
       <div class="stream-actions">
         <el-button
+          type="default"
+          :icon="Edit"
+          size="small"
+          @click="openEditDialog"
+        >
+          编辑
+        </el-button>
+        <el-button
           :type="isRunning ? 'danger' : 'primary'"
           :icon="isRunning ? VideoPause : VideoPlay"
           :loading="isLoading"
@@ -61,6 +69,40 @@
       <el-icon><CircleClose /></el-icon>
       {{ errorMessage }}
     </div>
+
+    <!-- 编辑对话框 -->
+    <el-dialog
+      v-model="editDialogVisible"
+      title="编辑摄像头配置"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="editForm" label-width="100px">
+        <el-form-item label="摄像头名称">
+          <el-input v-model="editForm.location" placeholder="请输入摄像头名称" />
+        </el-form-item>
+        <el-form-item label="视频源类型">
+          <el-radio-group v-model="editForm.sourceType">
+            <el-radio value="file">视频文件</el-radio>
+            <el-radio value="rtsp">RTSP流</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          :label="editForm.sourceType === 'rtsp' ? 'RTSP地址' : '视频文件路径'"
+        >
+          <el-input
+            v-model="editForm.source"
+            :placeholder="editForm.sourceType === 'rtsp' ? 'rtsp://...' : '请输入视频文件路径'"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="isSaving" @click="saveConfig">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -68,13 +110,14 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose
+  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose, Edit
 } from '@element-plus/icons-vue'
 import {
   startStream as apiStartStream,
   stopStream as apiStopStream,
   getStreamUrl,
-  getStreamStatus
+  getStreamStatus,
+  updateCamera
 } from '@/api/stream'
 
 const props = defineProps({
@@ -105,9 +148,16 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['started', 'stopped', 'anomaly', 'error'])
+const emit = defineEmits(['started', 'stopped', 'anomaly', 'error', 'configUpdated'])
 
 const isRunning = ref(false)
+const isSaving = ref(false)
+const editDialogVisible = ref(false)
+const editForm = ref({
+  location: '',
+  source: '',
+  sourceType: 'file'
+})
 const isLoading = ref(false)
 const hasError = ref(false)
 const errorMessage = ref('')
@@ -187,6 +237,43 @@ const toggleStream = () => {
     stopStream()
   } else {
     startStream()
+  }
+}
+
+const openEditDialog = () => {
+  editForm.value = {
+    location: props.location || '默认摄像头',
+    source: props.source || '',
+    sourceType: props.sourceType || 'file'
+  }
+  editDialogVisible.value = true
+}
+
+const saveConfig = async () => {
+  if (!editForm.value.source) {
+    ElMessage.warning('请输入视频源')
+    return
+  }
+
+  isSaving.value = true
+  try {
+    await updateCamera({
+      location: editForm.value.location,
+      rtsp_url: editForm.value.source,
+      source_type: editForm.value.sourceType
+    })
+
+    editDialogVisible.value = false
+    emit('configUpdated', {
+      location: editForm.value.location,
+      source: editForm.value.source,
+      sourceType: editForm.value.sourceType
+    })
+    ElMessage.success('配置已更新')
+  } catch (error) {
+    ElMessage.error('配置更新失败: ' + (error.message || '未知错误'))
+  } finally {
+    isSaving.value = false
   }
 }
 
