@@ -102,13 +102,14 @@ export function getAnomalyTypeColor(type) {
 
 /**
  * 获取事件截图URL
- * @param {string} path 截图路径
+ * @param {string} path 截图路径（未使用，保留参数兼容性）
+ * @param {number} eventId 事件ID
  * @returns {string}
  */
-export function getScreenshotUrl(path) {
-  if (!path) return ''
-  const filename = path.split('/').pop()
-  return `/screenshots/${filename}`
+export function getScreenshotUrl(path, eventId) {
+  if (!eventId) return ''
+  const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000'
+  return `${baseUrl}/api/events/${eventId}/screenshot`
 }
 
 /**

@@ -111,7 +111,7 @@ const dialogVisible = computed({
 
 const screenshotUrl = computed(() => {
   if (!props.event?.screenshot_path) return ''
-  return getScreenshotUrl(props.event.screenshot_path)
+  return getScreenshotUrl(props.event.screenshot_path, props.event.id)
 })
 
 // 监听对话框打开，播放提示音

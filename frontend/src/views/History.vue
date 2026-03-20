@@ -294,7 +294,7 @@ const currentEvent = ref(null)
 // 计算属性
 const screenshotUrl = computed(() => {
   if (!currentEvent.value?.screenshot_path) return ''
-  return getScreenshotUrl(currentEvent.value.screenshot_path)
+  return getScreenshotUrl(currentEvent.value.screenshot_path, currentEvent.value.id)
 })
 
 // 获取置信度百分比

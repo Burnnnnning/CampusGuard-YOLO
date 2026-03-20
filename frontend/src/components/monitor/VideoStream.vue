@@ -107,7 +107,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   VideoCamera, VideoPlay, VideoPause, Warning, CircleClose, Edit
@@ -318,6 +318,23 @@ defineExpose({
   startStream,
   stopStream,
   setLastAnomaly
+})
+
+const checkStreamStatus = async () => {
+  try {
+    const response = await getStreamStatus()
+    if (response?.data?.is_running) {
+      isRunning.value = true
+      startFpsCounter()
+      emit('started')
+    }
+  } catch (error) {
+    console.warn('检查流状态失败:', error)
+  }
+}
+
+onMounted(() => {
+  checkStreamStatus()
 })
 
 watch(() => props.autoStart, (newVal) => {

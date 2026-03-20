@@ -63,6 +63,9 @@ class StreamService:
         self.event_worker_thread.start()
         self.last_event_time = {}
         self.event_cooldown = 3.0
+        # 待处理事件 - 存储延迟截屏的事件
+        self.pending_events = {}  # {anomaly_type: {'frame': frame, 'detection': detection, 'timer': timer}}
+        self.screenshot_delay = 3.0  # 截屏延迟时间（秒）
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None) -> bool:
         """
@@ -74,11 +77,11 @@ class StreamService:
             source_type: 视频源类型 ('rtsp' 或 'file')
 
         Returns:
-            是否成功启动
+            是否成功启动（如果已在运行也返回True）
         """
         if self.active_stream is not None:
-            logger.warning("视频流已在运行中")
-            return False
+            logger.info("视频流已在运行中，无需重新启动")
+            return True
 
         camera = Camera.get_single_camera()
 
@@ -125,6 +128,13 @@ class StreamService:
             return True
 
         self.stop_event.set()
+
+        # 取消所有待处理的延迟截屏定时器
+        for anomaly_type, pending in list(self.pending_events.items()):
+            if pending['timer']:
+                pending['timer'].cancel()
+        self.pending_events.clear()
+        logger.info("已取消所有待处理的延迟截屏任务")
 
         if self.stream_thread and self.stream_thread.is_alive():
             self.stream_thread.join(timeout=5)
@@ -244,6 +254,62 @@ class StreamService:
         finally:
             cap.release()
 
+    def _schedule_delayed_screenshot(self, anomaly_type: str, frame: np.ndarray, detection: Dict, location: str):
+        """
+        安排延迟截屏任务
+
+        Args:
+            anomaly_type: 异常类型
+            frame: 当前帧
+            detection: 检测结果
+            location: 位置描述
+        """
+        # 如果已有同类型待处理事件，取消之前的定时器并更新帧
+        if anomaly_type in self.pending_events:
+            pending = self.pending_events[anomaly_type]
+            # 取消之前的定时器
+            if pending['timer']:
+                pending['timer'].cancel()
+            # 更新帧和检测结果
+            pending['frame'] = frame
+            pending['detection'] = detection
+            pending['timestamp'] = time.time()
+            logger.debug(f"更新待处理事件: {anomaly_type}, 更新帧")
+        else:
+            # 创建新的待处理事件
+            self.pending_events[anomaly_type] = {
+                'frame': frame,
+                'detection': detection,
+                'location': location,
+                'timestamp': time.time(),
+                'timer': None
+            }
+
+        # 创建新的定时器
+        def capture_after_delay():
+            try:
+                # 从待处理事件中获取
+                pending = self.pending_events.get(anomaly_type)
+                if pending:
+                    self.event_queue.put({
+                        'camera_id': 1,
+                        'frame': pending['frame'],
+                        'detection': pending['detection'],
+                        'location': pending['location']
+                    })
+                    # 从待处理列表中移除
+                    del self.pending_events[anomaly_type]
+                    logger.info(f"延迟截屏完成: {anomaly_type}, 延迟 {self.screenshot_delay} 秒")
+            except Exception as e:
+                logger.error(f"延迟截屏任务执行失败: {e}")
+
+        # 启动延迟定时器
+        timer = threading.Timer(self.screenshot_delay, capture_after_delay)
+        timer.daemon = True
+        timer.start()
+        self.pending_events[anomaly_type]['timer'] = timer
+        logger.info(f"检测到异常: {anomaly_type}, {self.screenshot_delay}秒后截屏")
+
     def _detection_worker(self, location: str):
         """检测线程 - 独立运行YOLO检测"""
         detection_count = 0
@@ -274,14 +340,17 @@ class StreamService:
                             anomaly_type = detection['class_name_cn']
                             last_time = self.last_event_time.get(anomaly_type, 0)
 
+                            # 检查冷却期
                             if current_time - last_time >= self.event_cooldown:
                                 self.last_event_time[anomaly_type] = current_time
-                                self.event_queue.put({
-                                    'camera_id': 1,
-                                    'frame': frame.copy(),
-                                    'detection': detection,
-                                    'location': location
-                                })
+
+                                # 添加延迟截屏逻辑
+                                self._schedule_delayed_screenshot(
+                                    anomaly_type,
+                                    frame.copy(),
+                                    detection,
+                                    location
+                                )
             except Exception as e:
                 logger.error(f"检测线程出错: {e}")
 
