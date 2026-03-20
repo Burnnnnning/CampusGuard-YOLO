@@ -37,22 +37,29 @@ class DetectorService:
             self.confidence_threshold = Config.CONFIDENCE_THRESHOLD
             self.anomaly_classes = Config.ANOMALY_CLASSES
             self.model_classes = Config.MODEL_CLASSES
+            self.device = Config.DEVICE
+            self.use_gpu = Config.USE_GPU
             self._load_model()
 
     def _load_model(self):
         """加载 YOLO 模型"""
         try:
-            # 临时禁用 PyTorch 2.6 的 weights_only 限制
             original_load = torch.load
             torch.load = lambda *args, **kwargs: original_load(*args, weights_only=False, **kwargs)
             
             self.model = YOLO(Config.MODEL_PATH)
-            logger.info(f"YOLO 模型加载成功: {Config.MODEL_PATH}")
             
-            # 恢复原始的 torch.load
+            if self.use_gpu:
+                self.model.to(self.device)
+                logger.info(f"YOLO 模型已加载到 GPU: {self.device}")
+            else:
+                logger.warning("CUDA 不可用，模型将使用 CPU 运行")
+            
+            logger.info(f"YOLO 模型加载成功: {Config.MODEL_PATH}")
+            logger.info(f"计算设备: {self.device}")
+            
             torch.load = original_load
         except Exception as e:
-            # 恢复原始的 torch.load
             torch.load = original_load
             logger.error(f"YOLO 模型加载失败: {e}")
             raise
@@ -77,10 +84,10 @@ class DetectorService:
             return []
 
         try:
-            # 执行推理
             results = self.model.predict(
                 frame,
                 conf=self.confidence_threshold,
+                device=self.device,
                 verbose=False
             )
 

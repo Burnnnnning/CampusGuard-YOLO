@@ -9,12 +9,20 @@ import numpy as np
 from typing import Dict, Optional
 import logging
 from datetime import datetime
+import queue
 
 from app.models import Camera, db
 from app.config import Config
 from app.services.detector_service import detector
+from app.services.event_service import event_service
 
 logger = logging.getLogger(__name__)
+
+# 延迟获取应用实例
+def get_app():
+    """延迟获取 Flask 应用实例，避免循环导入"""
+    from app import create_app
+    return create_app()
 
 
 class StreamService:
@@ -25,6 +33,14 @@ class StreamService:
         self.active_stream: Optional[Dict] = None
         self.stream_thread: Optional[threading.Thread] = None
         self.stop_event: threading.Event = threading.Event()
+        # 异步事件队列
+        self.event_queue = queue.Queue()
+        # 事件处理线程
+        self.event_worker_thread = threading.Thread(target=self._process_event_queue, daemon=True)
+        self.event_worker_thread.start()
+        # 防止短时间内重复创建事件（同一个异常类型）
+        self.last_event_time = {}
+        self.event_cooldown = 3.0  # 事件冷却时间（秒）
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None) -> bool:
         """
@@ -100,6 +116,31 @@ class StreamService:
         logger.info("视频流已停止")
         return True
 
+    def _process_event_queue(self):
+        """异步处理事件队列，避免阻塞主视频流"""
+        app = get_app()
+        while True:
+            try:
+                event_data = self.event_queue.get()
+                if event_data is None:  # 终止信号
+                    break
+
+                # 使用应用上下文处理数据库操作
+                with app.app_context():
+                    try:
+                        event_service.create_event(
+                            camera_id=event_data['camera_id'],
+                            frame=event_data['frame'],
+                            detection=event_data['detection'],
+                            location=event_data['location']
+                        )
+                    except Exception as e:
+                        logger.error(f"处理事件失败: {e}")
+                    finally:
+                        self.event_queue.task_done()
+            except Exception as e:
+                logger.error(f"事件队列处理出错: {e}")
+
     def _process_stream(self, rtsp_url: str, location: str, is_video_file: bool = False):
         """
         处理视频流的核心逻辑
@@ -109,8 +150,6 @@ class StreamService:
             location: 位置描述
             is_video_file: 是否为视频文件
         """
-        from app.services.event_service import event_service
-
         cap = cv2.VideoCapture(rtsp_url)
 
         if not is_video_file:
@@ -154,12 +193,20 @@ class StreamService:
 
                 for detection in detections:
                     if detection['is_anomaly']:
-                        event_service.create_event(
-                            camera_id=1,
-                            frame=frame,
-                            detection=detection,
-                            location=location
-                        )
+                        # 检查事件冷却时间，避免短时间内重复创建同一类型事件
+                        anomaly_type = detection['class_name_cn']
+                        current_time = time.time()
+                        last_time = self.last_event_time.get(anomaly_type, 0)
+
+                        if current_time - last_time >= self.event_cooldown:
+                            self.last_event_time[anomaly_type] = current_time
+                            # 异步创建事件，不阻塞视频流
+                            self.event_queue.put({
+                                'camera_id': 1,
+                                'frame': frame.copy(),
+                                'detection': detection,
+                                'location': location
+                            })
 
                 if is_video_file:
                     cv2.waitKey(33)

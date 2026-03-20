@@ -4,6 +4,7 @@
 单摄像头模式配置
 """
 import os
+import torch
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 
@@ -33,6 +34,9 @@ class Config:
 
     MODEL_PATH = os.path.join(basedir, '..', 'models', 'best.pt')
     CONFIDENCE_THRESHOLD = 0.5
+
+    USE_GPU = torch.cuda.is_available()
+    DEVICE = 'cuda:0' if USE_GPU else 'cpu'
 
     MODEL_CLASSES = {
         'fall down': '摔倒',

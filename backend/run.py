@@ -11,6 +11,7 @@ if __name__ == '__main__':
     print(f"架构: 三层架构 (routes → services → models)")
     print(f"数据库: {Config.SQLALCHEMY_DATABASE_URI[:50]}...")
     print(f"模式: 单摄像头")
+    print(f"计算设备: {Config.DEVICE} {'[GPU加速]' if Config.USE_GPU else '[CPU]'}")
     print(f"置信度阈值: {Config.CONFIDENCE_THRESHOLD}")
     print("=" * 60)
     print("API 端点:")
