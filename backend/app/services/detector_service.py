@@ -45,12 +45,21 @@ class DetectorService:
         """加载 YOLO 模型"""
         try:
             original_load = torch.load
-            torch.load = lambda *args, **kwargs: original_load(*args, weights_only=False, **kwargs)
+            
+            def safe_load(*args, **kwargs):
+                if 'weights_only' not in kwargs:
+                    kwargs['weights_only'] = False
+                return original_load(*args, **kwargs)
+            
+            torch.load = safe_load
             
             self.model = YOLO(Config.MODEL_PATH)
             
             if self.use_gpu:
                 self.model.to(self.device)
+                self.model.fuse()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
                 logger.info(f"YOLO 模型已加载到 GPU: {self.device}")
             else:
                 logger.warning("CUDA 不可用，模型将使用 CPU 运行")
@@ -88,21 +97,20 @@ class DetectorService:
                 frame,
                 conf=self.confidence_threshold,
                 device=self.device,
-                verbose=False
+                verbose=False,
+                half=self.use_gpu,
+                augment=False,
+                max_det=10
             )
 
             detections = []
             for result in results:
                 for box in result.boxes:
-                    # 获取边界框坐标
                     x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
-                    # 获取类别索引和名称
                     class_idx = int(box.cls[0])
                     class_name = result.names[class_idx]
-                    # 获取置信度
                     confidence = float(box.conf[0])
 
-                    # 判断是否为异常行为
                     is_anomaly = class_name in self.anomaly_classes
 
                     detections.append({

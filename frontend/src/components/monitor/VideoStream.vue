@@ -73,7 +73,8 @@ import {
 import {
   startStream as apiStartStream,
   stopStream as apiStopStream,
-  getStreamUrl
+  getStreamUrl,
+  getStreamStatus
 } from '@/api/stream'
 
 const props = defineProps({
@@ -113,8 +114,6 @@ const errorMessage = ref('')
 const fps = ref(0)
 const lastAnomaly = ref(null)
 let fpsTimer = null
-let frameCount = 0
-let lastFrameTime = Date.now()
 
 const streamUrl = computed(() => {
   return getStreamUrl()
@@ -158,9 +157,7 @@ const startStream = async () => {
     isLoading.value = false
     emit('started')
 
-    if (props.sourceType === 'rtsp') {
-      startFpsCounter()
-    }
+    startFpsCounter()
   } catch (error) {
     isLoading.value = false
     hasError.value = true
@@ -174,9 +171,7 @@ const stopStream = async () => {
   try {
     await apiStopStream()
 
-    if (props.sourceType === 'rtsp') {
-      stopFpsCounter()
-    }
+    stopFpsCounter()
 
     isRunning.value = false
     hasError.value = false
@@ -198,7 +193,6 @@ const toggleStream = () => {
 const onStreamLoad = () => {
   hasError.value = false
   errorMessage.value = ''
-  frameCount++
 }
 
 const onStreamError = () => {
@@ -208,14 +202,16 @@ const onStreamError = () => {
 }
 
 const startFpsCounter = () => {
-  frameCount = 0
-  lastFrameTime = Date.now()
-  fpsTimer = setInterval(() => {
-    const now = Date.now()
-    const elapsed = (now - lastFrameTime) / 1000
-    fps.value = elapsed > 0 ? Math.round(frameCount / elapsed) : 0
-    frameCount = 0
-    lastFrameTime = now
+  fps.value = 0
+  fpsTimer = setInterval(async () => {
+    try {
+      const response = await getStreamStatus()
+      if (response.data && response.data.fps !== undefined) {
+        fps.value = response.data.fps
+      }
+    } catch (error) {
+      console.error('获取FPS失败:', error)
+    }
   }, 1000)
 }
 

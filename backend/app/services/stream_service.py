@@ -32,15 +32,14 @@ class StreamService:
         """初始化流服务"""
         self.active_stream: Optional[Dict] = None
         self.stream_thread: Optional[threading.Thread] = None
+        self.detection_thread: Optional[threading.Thread] = None
         self.stop_event: threading.Event = threading.Event()
-        # 异步事件队列
         self.event_queue = queue.Queue()
-        # 事件处理线程
+        self.frame_queue = queue.Queue(maxsize=2)
         self.event_worker_thread = threading.Thread(target=self._process_event_queue, daemon=True)
         self.event_worker_thread.start()
-        # 防止短时间内重复创建事件（同一个异常类型）
         self.last_event_time = {}
-        self.event_cooldown = 3.0  # 事件冷却时间（秒）
+        self.event_cooldown = 3.0
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None) -> bool:
         """
@@ -143,7 +142,7 @@ class StreamService:
 
     def _process_stream(self, rtsp_url: str, location: str, is_video_file: bool = False):
         """
-        处理视频流的核心逻辑
+        处理视频流的核心逻辑 - 只负责读取帧
 
         Args:
             rtsp_url: 视频源地址
@@ -167,8 +166,20 @@ class StreamService:
             'start_time': datetime.now(),
             'frame_count': 0,
             'latest_frame': None,
-            'latest_detections': []
+            'latest_detections': [],
+            'fps': 0,
+            'detection_fps': 0
         }
+        
+        fps_start_time = time.time()
+        fps_frame_count = 0
+
+        self.detection_thread = threading.Thread(
+            target=self._detection_worker,
+            args=(location,),
+            daemon=True
+        )
+        self.detection_thread.start()
 
         try:
             while not self.stop_event.is_set():
@@ -185,28 +196,21 @@ class StreamService:
                         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
                         continue
 
-                detections = detector.detect(frame)
+                fps_frame_count += 1
+                current_time = time.time()
+                elapsed = current_time - fps_start_time
+                if elapsed >= 1.0:
+                    self.active_stream['fps'] = int(fps_frame_count / elapsed)
+                    fps_frame_count = 0
+                    fps_start_time = current_time
 
                 self.active_stream['frame_count'] += 1
                 self.active_stream['latest_frame'] = frame
-                self.active_stream['latest_detections'] = detections
 
-                for detection in detections:
-                    if detection['is_anomaly']:
-                        # 检查事件冷却时间，避免短时间内重复创建同一类型事件
-                        anomaly_type = detection['class_name_cn']
-                        current_time = time.time()
-                        last_time = self.last_event_time.get(anomaly_type, 0)
-
-                        if current_time - last_time >= self.event_cooldown:
-                            self.last_event_time[anomaly_type] = current_time
-                            # 异步创建事件，不阻塞视频流
-                            self.event_queue.put({
-                                'camera_id': 1,
-                                'frame': frame.copy(),
-                                'detection': detection,
-                                'location': location
-                            })
+                try:
+                    self.frame_queue.put_nowait(frame.copy())
+                except queue.Full:
+                    pass
 
                 if is_video_file:
                     cv2.waitKey(33)
@@ -215,6 +219,47 @@ class StreamService:
             logger.error(f"处理视频流时出错: {e}")
         finally:
             cap.release()
+
+    def _detection_worker(self, location: str):
+        """检测线程 - 独立运行YOLO检测"""
+        detection_count = 0
+        detection_start_time = time.time()
+        
+        while not self.stop_event.is_set():
+            try:
+                frame = self.frame_queue.get(timeout=0.1)
+            except queue.Empty:
+                continue
+
+            try:
+                detections = detector.detect(frame)
+                
+                detection_count += 1
+                current_time = time.time()
+                elapsed = current_time - detection_start_time
+                if elapsed >= 1.0:
+                    self.active_stream['detection_fps'] = int(detection_count / elapsed)
+                    detection_count = 0
+                    detection_start_time = current_time
+
+                if self.active_stream:
+                    self.active_stream['latest_detections'] = detections
+
+                    for detection in detections:
+                        if detection['is_anomaly']:
+                            anomaly_type = detection['class_name_cn']
+                            last_time = self.last_event_time.get(anomaly_type, 0)
+
+                            if current_time - last_time >= self.event_cooldown:
+                                self.last_event_time[anomaly_type] = current_time
+                                self.event_queue.put({
+                                    'camera_id': 1,
+                                    'frame': frame.copy(),
+                                    'detection': detection,
+                                    'location': location
+                                })
+            except Exception as e:
+                logger.error(f"检测线程出错: {e}")
 
     def get_stream_status(self) -> Optional[Dict]:
         """
@@ -232,6 +277,8 @@ class StreamService:
                 'start_time': self.active_stream['start_time'].isoformat(),
                 'frame_count': self.active_stream['frame_count'],
                 'latest_detections': len(self.active_stream['latest_detections']),
+                'fps': self.active_stream.get('fps', 0),
+                'detection_fps': self.active_stream.get('detection_fps', 0),
                 'is_running': True
             }
         
@@ -241,6 +288,8 @@ class StreamService:
             'location': camera.location,
             'status': camera.status,
             'source_type': camera.source_type,
+            'fps': 0,
+            'detection_fps': 0,
             'is_running': False
         }
 
