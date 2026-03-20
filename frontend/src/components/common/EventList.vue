@@ -8,6 +8,7 @@
         style="width: 100%"
         :default-sort="{ prop: 'created_at', order: 'descending' }"
         @sort-change="handleSortChange"
+        :empty-text="'暂无事件记录'"
       >
         <el-table-column type="index" label="#" width="60" align="center" />
 

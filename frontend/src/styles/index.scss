@@ -104,3 +104,13 @@
   flex-direction: column;
   background-color: var(--bg-page);
 }
+
+// 确保 router-link 可点击
+a.router-link-active {
+  font-weight: 500;
+}
+
+// 修复导航链接的可点击性
+.nav-menu .nav-item {
+  pointer-events: auto !important;
+}

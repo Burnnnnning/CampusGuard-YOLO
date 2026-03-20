@@ -162,15 +162,17 @@ const refreshAlerts = async () => {
     recentAlerts.value = response?.data || []
   } catch (error) {
     console.warn('获取最新告警失败:', error)
+    recentAlerts.value = []
   }
 }
 
 const refreshTodayAlerts = async () => {
   try {
     const response = await getTodayAlerts()
-    todayAlerts.value = response?.data?.length || 0
+    todayAlerts.value = response?.data?.events?.length || 0
   } catch (error) {
     console.warn('获取今日告警统计失败:', error)
+    todayAlerts.value = 0
   }
 }
 
@@ -230,7 +232,7 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: 1fr 320px;
   gap: 24px;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .stream-section {

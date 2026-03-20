@@ -228,7 +228,7 @@ import {
 } from '@/constants'
 
 // 摄像头列表（使用常量）
-const cameraList = CAMERA_CONFIG.cameraOptions
+const cameraList = [{ id: 1, name: CAMERA_CONFIG.DEFAULT_CAMERA.location || '默认摄像头' }]
 
 // 查询表单
 const queryForm = ref({
@@ -331,7 +331,9 @@ const handleQuery = async () => {
     }
 
     const response = await getEvents(params)
-    const data = response || []
+    const data = response?.data?.events || []
+
+    console.log('API响应:', response) // 调试日志
 
     // 客户端过滤置信度
     let filteredData = data
@@ -341,13 +343,17 @@ const handleQuery = async () => {
     }
 
     eventList.value = filteredData
-    totalCount.value = filteredData.length
+    totalCount.value = response?.data?.total || filteredData.length
+    pagination.value.total = response?.data?.total || filteredData.length
 
     // 计算统计信息
     calculateStats(filteredData)
   } catch (error) {
     console.error('查询失败:', error)
     ElMessage.error('查询失败，请稍后重试')
+    eventList.value = []
+    totalCount.value = 0
+    pagination.value.total = 0
   } finally {
     loading.value = false
   }
@@ -466,7 +472,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .query-section {

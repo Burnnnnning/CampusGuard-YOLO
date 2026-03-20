@@ -41,4 +41,11 @@ defineProps({
   height: 100%;
   background: var(--bg-page);
 }
+
+// 确保导航链接可点击
+:deep(.nav-menu) {
+  .nav-item {
+    pointer-events: auto !important;
+  }
+}
 </style>

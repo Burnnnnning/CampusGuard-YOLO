@@ -104,11 +104,21 @@ const props = defineProps({
 
 const emit = defineEmits(['update:visible', 'confirm', 'close'])
 
-const dialogVisible = ref(props.visible)
+const dialogVisible = computed({
+  get: () => props.visible,
+  set: (val) => emit('update:visible', val)
+})
 
 const screenshotUrl = computed(() => {
   if (!props.event?.screenshot_path) return ''
   return getScreenshotUrl(props.event.screenshot_path)
+})
+
+// 监听对话框打开，播放提示音
+watch(() => props.visible, (newVal) => {
+  if (newVal && props.event) {
+    playAlertSound()
+  }
 })
 
 // 获取告警级别
@@ -151,15 +161,6 @@ const handleConfirm = () => {
   handleClose()
   emit('confirm', props.event)
 }
-
-// 监听visible变化
-watch(() => props.visible, (newVal) => {
-  dialogVisible.value = newVal
-  if (newVal && props.event) {
-    // 播放告警提示音
-    playAlertSound()
-  }
-})
 
 // 播放告警提示音
 const playAlertSound = () => {

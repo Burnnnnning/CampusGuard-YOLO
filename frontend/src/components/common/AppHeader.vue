@@ -32,9 +32,11 @@
       <!-- 导航菜单 -->
       <nav class="nav-menu">
         <router-link to="/monitor" class="nav-item" :class="{ active: isActive('/monitor') }">
+          <el-icon><Monitor /></el-icon>
           监控大屏
         </router-link>
         <router-link to="/history" class="nav-item" :class="{ active: isActive('/history') }">
+          <el-icon><Document /></el-icon>
           历史查询
         </router-link>
       </nav>
@@ -179,6 +181,12 @@ const isActive = (path) => {
   color: var(--text-regular);
   text-decoration: none;
   transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  position: relative;
+  z-index: 10;
 
   &:hover {
     background: #f5f7fa;
