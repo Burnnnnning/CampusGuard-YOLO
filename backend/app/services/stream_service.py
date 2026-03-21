@@ -65,7 +65,7 @@ class StreamService:
         self.event_cooldown = 3.0
         # 待处理事件 - 存储延迟截屏的事件
         self.pending_events = {}  # {anomaly_type: {'detection': detection, 'location': location, 'timer': timer}}
-        self.screenshot_delay = 1.0  # 截屏间隔时间（秒）
+        self.screenshot_delay = 3.0  # 截屏间隔时间（秒）
         # 持续截屏状态 - 跟踪每种异常类型的持续截屏定时器
         self.continuous_screenshot_timers = {}  # {anomaly_type: {'timer': timer, 'location': location}}
 
@@ -281,25 +281,31 @@ class StreamService:
             """持续截屏函数"""
             try:
                 while anomaly_type in self.continuous_screenshot_timers:
-                    # 获取当前最新帧
                     latest_frame = self.get_latest_frame()
                     if latest_frame is not None:
-                        self.event_queue.put({
-                            'camera_id': 1,
-                            'frame': latest_frame,
-                            'detection': detection,
-                            'location': location
-                        })
-                        logger.info(f"持续截屏: {anomaly_type}")
+                        new_detections = detector.detect(latest_frame)
+                        target_detection = None
+                        for det in new_detections:
+                            if det['class_name_cn'] == anomaly_type and det['is_anomaly']:
+                                target_detection = det
+                                break
+                        
+                        if target_detection is not None:
+                            self.event_queue.put({
+                                'camera_id': 1,
+                                'frame': latest_frame.copy(),
+                                'detection': target_detection,
+                                'location': location
+                            })
+                            logger.info(f"持续截屏: {anomaly_type}, 置信度: {target_detection['confidence']:.2f}")
+                        else:
+                            logger.info(f"持续截屏: 当前帧未检测到 {anomaly_type}")
 
-                    # 等待3秒
                     time.sleep(self.screenshot_delay)
 
-                    # 检查是否还在持续截屏列表中（如果不在，说明已经停止）
                     if anomaly_type not in self.continuous_screenshot_timers:
                         break
 
-                    # 检查最后检测时间，如果超过冷却时间（5秒没检测到），停止截屏
                     last_time = self.last_event_time.get(anomaly_type, 0)
                     if time.time() - last_time > 5.0:
                         logger.info(f"停止持续截屏: {anomaly_type}, 超过5秒未检测到")
@@ -312,16 +318,16 @@ class StreamService:
                 if anomaly_type in self.continuous_screenshot_timers:
                     del self.continuous_screenshot_timers[anomaly_type]
 
-        # 启动持续截屏线程
-        capture_thread = threading.Thread(target=continuous_capture, daemon=True)
-        capture_thread.start()
-
-        # 记录持续截屏任务
+        self.last_event_time[anomaly_type] = time.time()
         self.continuous_screenshot_timers[anomaly_type] = {
             'location': location,
-            'thread': capture_thread
+            'thread': None
         }
-        self.last_event_time[anomaly_type] = time.time()
+        
+        capture_thread = threading.Thread(target=continuous_capture, daemon=True)
+        capture_thread.start()
+        self.continuous_screenshot_timers[anomaly_type]['thread'] = capture_thread
+        
         logger.info(f"启动持续截屏: {anomaly_type}, 每{self.screenshot_delay}秒截一次")
 
     def _detection_worker(self, location: str):
