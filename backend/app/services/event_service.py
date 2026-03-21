@@ -14,6 +14,8 @@ from app.config import Config
 
 logger = logging.getLogger(__name__)
 
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 
 class EventService:
     """异常事件服务 - 处理事件的创建、查询、归档和回放"""
@@ -100,7 +102,7 @@ class EventService:
             detection: 检测结果
 
         Returns:
-            截图文件路径
+            截图相对路径（相对于backend目录）
         """
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         filename = f"event_{timestamp}.jpg"
@@ -109,7 +111,8 @@ class EventService:
         annotated_frame = self._draw_detection_box(frame, detection)
         cv2.imwrite(filepath, annotated_frame)
 
-        return filepath
+        relative_path = os.path.join('screenshots', 'events', filename)
+        return relative_path
 
     def _draw_detection_box(self, frame: np.ndarray, detection: Dict) -> np.ndarray:
         """
@@ -220,7 +223,7 @@ class EventService:
             page_size: 每页数量（默认20）
 
         Returns:
-            分页查询结果
+            分页查询结果（包含统计信息）
         """
         anomaly_type = kwargs.get('anomaly_type')
         start_time = kwargs.get('start_time')
@@ -242,6 +245,20 @@ class EventService:
             if isinstance(end_time, str):
                 end_time = datetime.fromisoformat(end_time)
             query = query.filter(Event.created_at <= end_time)
+
+        fall_count = query.filter(Event.anomaly_type == '摔倒').count()
+        gather_count = query.filter(Event.anomaly_type == '人群聚集').count()
+
+        avg_confidence_result = db.session.query(
+            db.func.avg(Event.confidence)
+        ).select_from(Event)
+        if anomaly_type:
+            avg_confidence_result = avg_confidence_result.filter(Event.anomaly_type == anomaly_type)
+        if start_time:
+            avg_confidence_result = avg_confidence_result.filter(Event.created_at >= start_time)
+        if end_time:
+            avg_confidence_result = avg_confidence_result.filter(Event.created_at <= end_time)
+        avg_confidence = avg_confidence_result.scalar() or 0
 
         query = query.order_by(Event.created_at.desc())
 
@@ -265,7 +282,12 @@ class EventService:
             'total': pagination.total,
             'page': page,
             'page_size': page_size,
-            'total_pages': pagination.pages
+            'total_pages': pagination.pages,
+            'stats': {
+                'fall_count': fall_count,
+                'gather_count': gather_count,
+                'avg_confidence': round(avg_confidence, 4) if avg_confidence else 0
+            }
         }
 
     def get_recent_events(self, limit: int = 10) -> List[Dict]:
@@ -344,11 +366,13 @@ class EventService:
                 logger.warning(f"事件 {event_id} 不存在")
                 return False
 
-            if event.screenshot_path and os.path.exists(event.screenshot_path):
-                try:
-                    os.remove(event.screenshot_path)
-                except Exception as e:
-                    logger.error(f"删除截图文件失败: {e}")
+            if event.screenshot_path:
+                absolute_path = os.path.join(BACKEND_DIR, event.screenshot_path)
+                if os.path.exists(absolute_path):
+                    try:
+                        os.remove(absolute_path)
+                    except Exception as e:
+                        logger.error(f"删除截图文件失败: {e}")
 
             db.session.delete(event)
             db.session.commit()

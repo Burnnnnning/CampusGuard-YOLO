@@ -64,10 +64,7 @@ export function getEventsByTimeRange(startTime, endTime, otherParams = {}) {
  * @returns {Promise}
  */
 export function getTodayAlerts() {
-    const today = new Date();
-    const startOfDay = new Date(today.setHours(0, 0, 0, 0)).toISOString();
-    const endOfDay = new Date(today.setHours(23, 59, 59, 999)).toISOString();
-    return getEventsByTimeRange(startOfDay, endOfDay);
+    return http.get('/alerts/today');
 }
 
 /**

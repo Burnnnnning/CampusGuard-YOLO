@@ -10,7 +10,7 @@
         @sort-change="handleSortChange"
         :empty-text="'暂无事件记录'"
       >
-        <el-table-column type="index" label="#" width="60" align="center" />
+        <el-table-column type="index" label="序号" width="60" align="center" />
 
         <el-table-column
           prop="created_at"

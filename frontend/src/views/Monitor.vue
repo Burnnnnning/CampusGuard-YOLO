@@ -16,6 +16,7 @@
           <VideoStream
             :source="cameraSource"
             :location="cameraLocation"
+            :camera-id="cameraId"
             :auto-start="false"
             :source-type="cameraSourceType"
             @started="handleStreamStarted"
@@ -94,6 +95,7 @@ const router = useRouter()
 const cameraSource = ref(CAMERA_CONFIG.DEFAULT_CAMERA.source)
 const cameraLocation = ref(CAMERA_CONFIG.DEFAULT_CAMERA.location)
 const cameraSourceType = ref(CAMERA_CONFIG.DEFAULT_CAMERA.sourceType || 'file')
+const cameraId = ref(1)
 const streamRef = ref(null)
 
 const activeStreamCount = ref(0)
@@ -169,7 +171,7 @@ const refreshAlerts = async () => {
 const refreshTodayAlerts = async () => {
   try {
     const response = await getTodayAlerts()
-    todayAlerts.value = response?.data?.events?.length || 0
+    todayAlerts.value = response?.data?.length || 0
   } catch (error) {
     console.warn('获取今日告警统计失败:', error)
     todayAlerts.value = 0
@@ -194,6 +196,7 @@ const loadCameraConfig = async () => {
       cameraSource.value = response.data.url
       cameraLocation.value = response.data.location
       cameraSourceType.value = response.data.source_type || 'file'
+      cameraId.value = response.data.camera_id || 1
     }
   } catch (error) {
     console.warn('获取摄像头配置失败:', error)

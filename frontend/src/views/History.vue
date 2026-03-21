@@ -332,6 +332,7 @@ const handleQuery = async () => {
 
     const response = await getEvents(params)
     const data = response?.data?.events || []
+    const backendStats = response?.data?.stats || {}
 
     // 客户端过滤置信度
     let filteredData = data
@@ -344,8 +345,12 @@ const handleQuery = async () => {
     totalCount.value = response?.data?.total || filteredData.length
     pagination.value.total = response?.data?.total || filteredData.length
 
-    // 计算统计信息
-    calculateStats(filteredData)
+    // 使用后端返回的统计数据
+    stats.value = {
+      fallCount: backendStats.fall_count || 0,
+      gatherCount: backendStats.gather_count || 0,
+      avgConfidence: backendStats.avg_confidence || 0
+    }
   } catch (error) {
     console.error('查询失败:', error)
     ElMessage.error('查询失败，请稍后重试')
@@ -372,27 +377,6 @@ const handleReset = () => {
 // 导出
 const handleExport = () => {
   ElMessage.info('导出功能开发中...')
-}
-
-// 计算统计信息
-const calculateStats = (events) => {
-  const fallCount = events.filter(e => e.anomaly_type === '摔倒').length
-  const gatherCount = events.filter(e => e.anomaly_type === '人群聚集').length
-
-  let totalConfidence = 0
-  let confidenceCount = 0
-  events.forEach(e => {
-    if (typeof e.confidence === 'number') {
-      totalConfidence += e.confidence
-      confidenceCount++
-    }
-  })
-
-  stats.value = {
-    fallCount,
-    gatherCount,
-    avgConfidence: confidenceCount > 0 ? totalConfidence / confidenceCount : 0
-  }
 }
 
 // 查看详情

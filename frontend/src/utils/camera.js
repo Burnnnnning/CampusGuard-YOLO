@@ -4,7 +4,7 @@
 import { CAMERA_CONFIG } from '@/constants'
 
 /**
- * 获取摄像头名称
+ * 获取摄像头位置
  * @returns {string}
  */
 export function getCameraName() {

@@ -3,6 +3,7 @@
     <div class="stream-header">
       <div class="camera-info">
         <el-icon class="camera-icon"><VideoCamera /></el-icon>
+        <span class="camera-id">摄像头ID: {{ cameraId }}</span>
         <span class="camera-name">{{ location || '默认摄像头' }}</span>
         <el-tag
           :type="statusTagType"
@@ -78,8 +79,8 @@
       :close-on-click-modal="false"
     >
       <el-form :model="editForm" label-width="100px">
-        <el-form-item label="摄像头名称">
-          <el-input v-model="editForm.location" placeholder="请输入摄像头名称" />
+        <el-form-item label="位置">
+          <el-input v-model="editForm.location" placeholder="请输入位置" />
         </el-form-item>
         <el-form-item label="视频源类型">
           <el-radio-group v-model="editForm.sourceType">
@@ -128,6 +129,10 @@ const props = defineProps({
   location: {
     type: String,
     default: ''
+  },
+  cameraId: {
+    type: Number,
+    default: 1
   },
   autoStart: {
     type: Boolean,
@@ -384,6 +389,11 @@ onUnmounted(() => {
 .camera-icon {
   font-size: 18px;
   color: var(--primary-color);
+}
+
+.camera-id {
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .camera-name {

@@ -12,6 +12,8 @@ from app.utils.response_util import make_response_data
 
 logger = logging.getLogger(__name__)
 
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 events_bp = Blueprint('events', __name__)
 
 
@@ -113,11 +115,15 @@ def get_event_screenshot(event_id: int):
             return jsonify(make_response_data(message="事件不存在", code=404)), 404
 
         screenshot_path = event.get('screenshot_path')
-        if not screenshot_path or not os.path.exists(screenshot_path):
+        if not screenshot_path:
             return jsonify(make_response_data(message="截图不存在", code=404)), 404
 
+        absolute_path = os.path.join(BACKEND_DIR, screenshot_path)
+        if not os.path.exists(absolute_path):
+            return jsonify(make_response_data(message="截图文件不存在", code=404)), 404
+
         return send_file(
-            screenshot_path,
+            absolute_path,
             mimetype='image/jpeg',
             as_attachment=False
         )
