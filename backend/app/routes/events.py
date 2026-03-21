@@ -1,5 +1,5 @@
 """
-异常事件相关路由 - 单摄像头模式
+异常事件相关路由 - 多摄像头模式
 """
 from flask import Blueprint, request, jsonify, send_file
 import os
@@ -23,9 +23,11 @@ def get_events():
     查询异常事件
 
     Query Parameters:
+        camera_id: 摄像头ID（可选）
         anomaly_type: 异常类型（可选）
         start_time: 开始时间（可选，ISO格式）
         end_time: 结束时间（可选，ISO格式）
+        status: 事件状态（可选，pending/processed）
         page: 页码（默认1）
         page_size: 每页数量（默认20）
 
@@ -33,16 +35,20 @@ def get_events():
         JSON: 分页事件列表
     """
     try:
+        camera_id = request.args.get('camera_id', type=int)
         anomaly_type = request.args.get('anomaly_type')
         start_time = request.args.get('start_time')
         end_time = request.args.get('end_time')
+        status = request.args.get('status')
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('page_size', 20, type=int)
 
         result = event_service.search_events(
+            camera_id=camera_id,
             anomaly_type=anomaly_type,
             start_time=start_time,
             end_time=end_time,
+            status=status,
             page=page,
             page_size=page_size
         )
@@ -152,6 +158,39 @@ def delete_event(event_id: int):
     except Exception as e:
         logger.error(f"删除事件失败: {e}")
         return jsonify(make_response_data(message=f"删除失败: {e}", code=500)), 500
+
+
+@events_bp.route('/api/events/<int:event_id>/status', methods=['PUT'])
+def update_event_status(event_id: int):
+    """
+    更新事件状态
+
+    Args:
+        event_id: 事件ID
+
+    Request Body:
+        status: 新状态（pending/processed）
+
+    Returns:
+        JSON: 更新结果
+    """
+    try:
+        data = request.get_json()
+        if not data or 'status' not in data:
+            return jsonify(make_response_data(message="缺少status参数", code=400)), 400
+
+        status = data['status']
+        if status not in ['pending', 'processed']:
+            return jsonify(make_response_data(message="无效的状态值，只支持pending或processed", code=400)), 400
+
+        success = event_service.update_event_status(event_id, status)
+        if success:
+            return jsonify(make_response_data(message="状态更新成功"))
+        else:
+            return jsonify(make_response_data(message="事件不存在", code=404)), 404
+    except Exception as e:
+        logger.error(f"更新事件状态失败: {e}")
+        return jsonify(make_response_data(message=f"更新失败: {e}", code=500)), 500
 
 
 @events_bp.route('/api/events/statistics', methods=['GET'])

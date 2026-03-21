@@ -7,24 +7,30 @@ DROP TABLE IF EXISTS camera;
 
 CREATE TABLE `camera` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
-    `camera_id` INT(11) NOT NULL DEFAULT 1,
-    `url` VARCHAR(512) NOT NULL,
-    `location` VARCHAR(255),
-    `status` VARCHAR(20) DEFAULT 'stopped',
+    `name` VARCHAR(100) NOT NULL COMMENT '摄像头名称',
+    `url` VARCHAR(512) NOT NULL COMMENT '视频源地址',
+    `location` VARCHAR(255) COMMENT '位置描述',
+    `status` VARCHAR(20) DEFAULT 'stopped' COMMENT '状态: running/stopped',
     `source_type` VARCHAR(20) DEFAULT 'file' COMMENT '视频源类型: rtsp 或 file',
     PRIMARY KEY (`id`)
 );
 
 CREATE TABLE `events` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
-    `camera_id` INT(11) NOT NULL DEFAULT 1,
-    `anomaly_type` VARCHAR(50) NOT NULL,
-    `confidence` FLOAT,
-    `screenshot_path` VARCHAR(512),
-    `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `camera_id` INT(11) NOT NULL DEFAULT 1 COMMENT '摄像头ID',
+    `anomaly_type` VARCHAR(50) NOT NULL COMMENT '异常类型',
+    `confidence` FLOAT COMMENT '置信度',
+    `screenshot_path` VARCHAR(512) COMMENT '截图路径',
+    `status` VARCHAR(20) DEFAULT 'pending' COMMENT '事件状态: pending(待处理) 或 processed(已处理)',
+    `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
-    KEY `idx_created_at` (`created_at`)
+    KEY `idx_camera_id` (`camera_id`),
+    KEY `idx_created_at` (`created_at`),
+    KEY `idx_status` (`status`)
 );
 
-INSERT INTO `camera` (`camera_id`, `url`, `location`, `status`, `source_type`) 
-VALUES (1, 'videos/video01.mp4', '默认摄像头', 'stopped', 'file');
+INSERT INTO `camera` (`name`, `url`, `location`, `status`, `source_type`) 
+VALUES ('操场入口', 'videos/video01.mp4', '操场入口处', 'stopped', 'file');
+
+INSERT INTO `camera` (`name`, `url`, `location`, `status`, `source_type`) 
+VALUES ('教学楼走廊', 'videos/video02.mp4', '教学楼一层走廊', 'stopped', 'file');

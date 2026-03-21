@@ -10,23 +10,36 @@
             </el-icon>
             实时监控
           </h2>
+          <el-button type="primary" :icon="Plus" @click="showAddCameraDialog">
+            添加摄像头
+          </el-button>
         </div>
 
-        <div class="single-stream-container">
-          <VideoStream
-            :source="cameraSource"
-            :location="cameraLocation"
-            :camera-id="cameraId"
-            :auto-start="false"
-            :source-type="cameraSourceType"
-            @started="handleStreamStarted"
-            @stopped="handleStreamStopped"
-            @anomaly="handleAnomaly"
-            @error="handleStreamError"
-            @config-updated="handleConfigUpdated"
-            ref="streamRef"
-          />
+        <div class="cameras-grid" v-if="cameras.length > 0">
+          <div v-for="camera in cameras" :key="camera.id" class="camera-card">
+            <VideoStream
+              :source="camera.url"
+              :location="camera.location"
+              :camera-id="camera.id"
+              :camera-name="camera.name"
+              :auto-start="false"
+              :source-type="camera.source_type"
+              @started="handleStreamStarted(camera.id)"
+              @stopped="handleStreamStopped(camera.id)"
+              @anomaly="handleAnomaly"
+              @error="handleStreamError"
+              @config-updated="handleConfigUpdated(camera.id, $event)"
+              @delete="handleDeleteCamera(camera)"
+              :ref="el => setStreamRef(camera.id, el)"
+            />
+          </div>
         </div>
+
+        <el-empty v-else description="暂无摄像头，请添加摄像头" :image-size="120">
+          <el-button type="primary" :icon="Plus" @click="showAddCameraDialog">
+            添加摄像头
+          </el-button>
+        </el-empty>
       </div>
 
       <div class="alerts-section">
@@ -42,61 +55,127 @@
           </el-badge>
         </div>
 
+        <div class="status-tabs">
+          <div
+            class="status-tab"
+            :class="{ active: activeStatusTab === 'pending' }"
+            @click="activeStatusTab = 'pending'"
+          >
+            <span class="tab-label">待处理</span>
+            <el-badge :value="pendingCount" :max="99" class="tab-badge" />
+          </div>
+          <div
+            class="status-tab"
+            :class="{ active: activeStatusTab === 'processed' }"
+            @click="activeStatusTab = 'processed'"
+          >
+            <span class="tab-label">已处理</span>
+            <el-badge :value="processedCount" :max="99" class="tab-badge" type="success" />
+          </div>
+        </div>
+
         <div class="alerts-list">
-          <div v-for="alert in recentAlerts" :key="alert.id" class="alert-item"
+          <div v-for="alert in filteredAlerts" :key="alert.id" class="alert-item"
             :class="`alert-${getAlertLevel(alert.anomaly_type)}`">
             <div class="alert-info">
               <el-tag :type="getAnomalyTypeTagType(alert.anomaly_type)" size="small">
                 {{ alert.anomaly_type }}
               </el-tag>
-              <span class="alert-camera">{{ alert.camera_location }}</span>
+              <span class="alert-camera">{{ alert.camera_name || alert.camera_location }}</span>
               <span class="alert-time">{{ formatRelativeTime(alert.created_at) }}</span>
             </div>
-            <el-button link type="primary" :icon="View" @click="handleViewAlert(alert)">
-              查看
-            </el-button>
+            <div class="alert-actions">
+              <el-button
+                v-if="alert.status === 'pending'"
+                link
+                type="success"
+                @click="handleMarkProcessed(alert)"
+              >
+                标记已处理
+              </el-button>
+              <el-button
+                v-else
+                link
+                type="warning"
+                @click="handleMarkPending(alert)"
+              >
+                标记待处理
+              </el-button>
+              <el-button link type="primary" :icon="View" @click="handleViewAlert(alert)">
+                查看
+              </el-button>
+            </div>
           </div>
 
-          <el-empty v-if="recentAlerts.length === 0" description="暂无告警" :image-size="60" />
+          <el-empty v-if="filteredAlerts.length === 0" :description="activeStatusTab === 'pending' ? '暂无待处理告警' : '暂无已处理告警'" :image-size="60" />
         </div>
       </div>
     </main>
 
     <AlertDialog v-model:visible="alertDialogVisible" :event="currentAlert" @confirm="handleAlertConfirm" />
+
+    <el-dialog
+      v-model="addCameraDialogVisible"
+      title="添加摄像头"
+      width="500px"
+      :close-on-click-modal="false"
+    >
+      <el-form :model="newCameraForm" label-width="100px" :rules="cameraFormRules" ref="cameraFormRef">
+        <el-form-item label="摄像头名称" prop="name">
+          <el-input v-model="newCameraForm.name" placeholder="请输入摄像头名称，如：操场入口" />
+        </el-form-item>
+        <el-form-item label="位置描述" prop="location">
+          <el-input v-model="newCameraForm.location" placeholder="请输入位置描述" />
+        </el-form-item>
+        <el-form-item label="视频源类型" prop="source_type">
+          <el-radio-group v-model="newCameraForm.source_type">
+            <el-radio value="file">视频文件</el-radio>
+            <el-radio value="rtsp">RTSP流</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item :label="newCameraForm.source_type === 'rtsp' ? 'RTSP地址' : '视频文件路径'" prop="url">
+          <el-input
+            v-model="newCameraForm.url"
+            :placeholder="newCameraForm.source_type === 'rtsp' ? 'rtsp://...' : 'videos/video01.mp4'"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="addCameraDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="isAddingCamera" @click="handleAddCamera">
+          添加
+        </el-button>
+      </template>
+    </el-dialog>
   </AppLayout>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Monitor, Warning, View
+  Monitor, Warning, View, Plus
 } from '@element-plus/icons-vue'
 import AppLayout from '@/components/common/AppLayout.vue'
 import VideoStream from '@/components/monitor/VideoStream.vue'
 import AlertDialog from '@/components/common/AlertDialog.vue'
-import { getStreamStatus, listVideoFiles, getCamera } from '@/api/stream'
-import { getLatestEvents, getTodayAlerts } from '@/api/event'
+import { getStreamStatus, getCameras, createCamera, deleteCamera } from '@/api/stream'
+import { getLatestEvents, getTodayAlerts, updateEventStatus } from '@/api/event'
 import { healthCheck } from '@/api/system'
 import {
   formatRelativeTime,
   getAnomalyTypeTagType
 } from '@/utils/format'
 import {
-  CAMERA_CONFIG,
-  ANOMALY_TYPE_OPTIONS,
   TIMER_CONFIG,
   getAnomalyTypeLevel
 } from '@/constants'
 
 const router = useRouter()
 
-const cameraSource = ref(CAMERA_CONFIG.DEFAULT_CAMERA.source)
-const cameraLocation = ref(CAMERA_CONFIG.DEFAULT_CAMERA.location)
-const cameraSourceType = ref(CAMERA_CONFIG.DEFAULT_CAMERA.sourceType || 'file')
-const cameraId = ref(1)
-const streamRef = ref(null)
+const cameras = ref([])
+const streamRefs = ref({})
 
 const activeStreamCount = ref(0)
 const todayAlerts = ref(0)
@@ -104,17 +183,133 @@ const isSystemOnline = ref(true)
 const recentAlerts = ref([])
 const unreadAlerts = ref(0)
 
+const activeStatusTab = ref('pending')
+const pendingCount = ref(0)
+const processedCount = ref(0)
+
 const alertDialogVisible = ref(false)
 const currentAlert = ref(null)
 
-const getAlertLevel = getAnomalyTypeLevel
+const addCameraDialogVisible = ref(false)
+const isAddingCamera = ref(false)
+const cameraFormRef = ref(null)
+const newCameraForm = ref({
+  name: '',
+  location: '',
+  url: '',
+  source_type: 'file'
+})
 
-const handleStreamStarted = () => {
-  activeStreamCount.value = 1
+const cameraFormRules = {
+  name: [{ required: true, message: '请输入摄像头名称', trigger: 'blur' }],
+  url: [{ required: true, message: '请输入视频源地址', trigger: 'blur' }]
 }
 
-const handleStreamStopped = () => {
-  activeStreamCount.value = 0
+const getAlertLevel = getAnomalyTypeLevel
+
+const filteredAlerts = computed(() => {
+  return recentAlerts.value.filter(alert => alert.status === activeStatusTab.value)
+})
+
+const setStreamRef = (cameraId, el) => {
+  if (el) {
+    streamRefs.value[cameraId] = el
+  }
+}
+
+const showAddCameraDialog = () => {
+  newCameraForm.value = {
+    name: '',
+    location: '',
+    url: '',
+    source_type: 'file'
+  }
+  addCameraDialogVisible.value = true
+}
+
+const handleAddCamera = async () => {
+  try {
+    await cameraFormRef.value.validate()
+    isAddingCamera.value = true
+    
+    const response = await createCamera(newCameraForm.value)
+    if (response?.data) {
+      cameras.value.push(response.data)
+      ElMessage.success('摄像头添加成功')
+      addCameraDialogVisible.value = false
+    }
+  } catch (error) {
+    if (error !== false) {
+      ElMessage.error('添加摄像头失败')
+    }
+  } finally {
+    isAddingCamera.value = false
+  }
+}
+
+const handleDeleteCamera = async (camera) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除摄像头"${camera.name}"吗？`,
+      '确认删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    await deleteCamera(camera.id)
+    cameras.value = cameras.value.filter(c => c.id !== camera.id)
+    delete streamRefs.value[camera.id]
+    ElMessage.success('摄像头已删除')
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error('删除摄像头失败')
+    }
+  }
+}
+
+const handleMarkProcessed = async (alert) => {
+  try {
+    await updateEventStatus(alert.id, 'processed')
+    alert.status = 'processed'
+    pendingCount.value = Math.max(0, pendingCount.value - 1)
+    processedCount.value++
+    ElMessage.success('已标记为已处理')
+  } catch (error) {
+    ElMessage.error('操作失败')
+  }
+}
+
+const handleMarkPending = async (alert) => {
+  try {
+    await updateEventStatus(alert.id, 'pending')
+    alert.status = 'pending'
+    processedCount.value = Math.max(0, processedCount.value - 1)
+    pendingCount.value++
+    ElMessage.success('已标记为待处理')
+  } catch (error) {
+    ElMessage.error('操作失败')
+  }
+}
+
+const handleStreamStarted = (cameraId) => {
+  updateActiveStreamCount()
+}
+
+const handleStreamStopped = (cameraId) => {
+  updateActiveStreamCount()
+}
+
+const updateActiveStreamCount = () => {
+  let count = 0
+  Object.values(streamRefs.value).forEach(ref => {
+    if (ref?.isRunning) {
+      count++
+    }
+  })
+  activeStreamCount.value = count
 }
 
 const handleStreamError = ({ error }) => {
@@ -125,9 +320,6 @@ const handleAnomaly = (event) => {
   currentAlert.value = event
   alertDialogVisible.value = true
   unreadAlerts.value++
-  if (streamRef.value) {
-    streamRef.value.setLastAnomaly(event)
-  }
 }
 
 const handleViewAlert = (alert) => {
@@ -139,10 +331,13 @@ const handleAlertConfirm = () => {
   unreadAlerts.value = Math.max(0, unreadAlerts.value - 1)
 }
 
-const handleConfigUpdated = (config) => {
-  cameraSource.value = config.source
-  cameraLocation.value = config.location
-  cameraSourceType.value = config.sourceType
+const handleConfigUpdated = (cameraId, config) => {
+  const camera = cameras.value.find(c => c.id === cameraId)
+  if (camera) {
+    camera.url = config.source
+    camera.location = config.location
+    camera.source_type = config.sourceType
+  }
 }
 
 const goToHistory = () => {
@@ -160,8 +355,11 @@ const checkSystemHealth = async () => {
 
 const refreshAlerts = async () => {
   try {
-    const response = await getLatestEvents(10)
-    recentAlerts.value = response?.data || []
+    const response = await getLatestEvents(20)
+    const events = response?.data || []
+    recentAlerts.value = events
+    pendingCount.value = events.filter(e => e.status === 'pending').length
+    processedCount.value = events.filter(e => e.status === 'processed').length
   } catch (error) {
     console.warn('获取最新告警失败:', error)
     recentAlerts.value = []
@@ -178,28 +376,13 @@ const refreshTodayAlerts = async () => {
   }
 }
 
-const refreshStreamStatus = async () => {
+const loadCameras = async () => {
   try {
-    const response = await getStreamStatus()
-    if (response?.data) {
-      activeStreamCount.value = response.data.is_running ? 1 : 0
-    }
+    const response = await getCameras()
+    cameras.value = response?.data || []
   } catch (error) {
-    console.warn('获取流状态失败:', error)
-  }
-}
-
-const loadCameraConfig = async () => {
-  try {
-    const response = await getCamera()
-    if (response?.data) {
-      cameraSource.value = response.data.url
-      cameraLocation.value = response.data.location
-      cameraSourceType.value = response.data.source_type || 'file'
-      cameraId.value = response.data.camera_id || 1
-    }
-  } catch (error) {
-    console.warn('获取摄像头配置失败:', error)
+    console.warn('获取摄像头列表失败:', error)
+    cameras.value = []
   }
 }
 
@@ -208,17 +391,15 @@ let alertsTimer = null
 
 onMounted(() => {
   checkSystemHealth()
+  loadCameras()
   refreshAlerts()
   refreshTodayAlerts()
-  refreshStreamStatus()
-  loadCameraConfig()
 
   healthTimer = setInterval(checkSystemHealth, TIMER_CONFIG.healthCheck)
 
   alertsTimer = setInterval(() => {
     refreshAlerts()
     refreshTodayAlerts()
-    refreshStreamStatus()
   }, TIMER_CONFIG.refreshAlerts)
 })
 
@@ -274,9 +455,14 @@ onUnmounted(() => {
   }
 }
 
-.single-stream-container {
-  flex: 0 0 auto;
-  width: 100%;
+.cameras-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 20px;
+}
+
+.camera-card {
+  min-height: 300px;
 }
 
 .alerts-section {
@@ -287,6 +473,51 @@ onUnmounted(() => {
   padding: 20px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   overflow: hidden;
+}
+
+.status-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.status-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  background: #f5f7fa;
+  transition: all 0.3s;
+  font-size: 14px;
+
+  &:hover {
+    background: #e6e8eb;
+  }
+
+  &.active {
+    background: var(--primary-color);
+    color: #fff;
+
+    .tab-badge :deep(.el-badge__content) {
+      background: #fff;
+      color: var(--primary-color);
+    }
+  }
+
+  .tab-label {
+    font-weight: 500;
+  }
+
+  .tab-badge {
+    :deep(.el-badge__content) {
+      height: 16px;
+      line-height: 16px;
+      padding: 0 5px;
+      font-size: 11px;
+    }
+  }
 }
 
 .alerts-list {
@@ -328,6 +559,12 @@ onUnmounted(() => {
   gap: 8px;
   flex: 1;
   flex-wrap: wrap;
+}
+
+.alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .alert-camera {

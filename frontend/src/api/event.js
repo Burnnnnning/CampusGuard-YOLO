@@ -77,6 +77,16 @@ export function deleteEvent(eventId) {
 }
 
 /**
+ * 更新事件状态
+ * @param {number} eventId 事件ID
+ * @param {string} status 状态（pending/processed）
+ * @returns {Promise}
+ */
+export function updateEventStatus(eventId, status) {
+    return http.put(`/events/${eventId}/status`, { status });
+}
+
+/**
  * 获取事件截图
  * @param {number} eventId 事件ID
  * @returns {string} 截图URL

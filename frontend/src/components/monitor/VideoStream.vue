@@ -3,8 +3,7 @@
     <div class="stream-header">
       <div class="camera-info">
         <el-icon class="camera-icon"><VideoCamera /></el-icon>
-        <span class="camera-id">摄像头ID: {{ cameraId }}</span>
-        <span class="camera-name">{{ location || '默认摄像头' }}</span>
+        <span class="camera-name">{{ cameraName || location || '默认摄像头' }}</span>
         <el-tag
           :type="statusTagType"
           size="small"
@@ -30,6 +29,15 @@
           @click="openEditDialog"
         >
           编辑
+        </el-button>
+        <el-button
+          type="danger"
+          :icon="Delete"
+          size="small"
+          plain
+          @click="handleDelete"
+        >
+          删除
         </el-button>
         <el-button
           :type="isRunning ? 'danger' : 'primary'"
@@ -111,7 +119,7 @@
 import { ref, computed, watch, onUnmounted, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose, Edit
+  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose, Edit, Delete
 } from '@element-plus/icons-vue'
 import {
   startStream as apiStartStream,
@@ -134,6 +142,10 @@ const props = defineProps({
     type: Number,
     default: 1
   },
+  cameraName: {
+    type: String,
+    default: ''
+  },
   autoStart: {
     type: Boolean,
     default: false
@@ -153,7 +165,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['started', 'stopped', 'anomaly', 'error', 'configUpdated'])
+const emit = defineEmits(['started', 'stopped', 'anomaly', 'error', 'configUpdated', 'delete'])
 
 const isRunning = ref(false)
 const isSaving = ref(false)
@@ -171,7 +183,7 @@ const lastAnomaly = ref(null)
 let fpsTimer = null
 
 const streamUrl = computed(() => {
-  return getStreamUrl()
+  return getStreamUrl(props.cameraId)
 })
 
 const statusText = computed(() => {
@@ -206,7 +218,7 @@ const startStream = async () => {
   errorMessage.value = ''
 
   try {
-    await apiStartStream(props.source, props.location, props.sourceType)
+    await apiStartStream(props.source, props.location, props.sourceType, props.cameraId)
 
     isRunning.value = true
     isLoading.value = false
@@ -224,7 +236,7 @@ const startStream = async () => {
 
 const stopStream = async () => {
   try {
-    await apiStopStream()
+    await apiStopStream(props.cameraId)
 
     stopFpsCounter()
 
@@ -245,9 +257,13 @@ const toggleStream = () => {
   }
 }
 
+const handleDelete = () => {
+  emit('delete')
+}
+
 const openEditDialog = () => {
   editForm.value = {
-    location: props.location || '默认摄像头',
+    location: props.location || '',
     source: props.source || '',
     sourceType: props.sourceType || 'file'
   }
@@ -262,7 +278,7 @@ const saveConfig = async () => {
 
   isSaving.value = true
   try {
-    await updateCamera({
+    await updateCamera(props.cameraId, {
       location: editForm.value.location,
       url: editForm.value.source,
       source_type: editForm.value.sourceType

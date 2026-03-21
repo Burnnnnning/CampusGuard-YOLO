@@ -1,5 +1,5 @@
 """
-事件服务 - 异常事件业务逻辑（单摄像头模式）
+事件服务 - 异常事件业务逻辑（多摄像头模式）
 """
 import os
 import cv2
@@ -60,7 +60,7 @@ class EventService:
         创建异常事件记录
 
         Args:
-            camera_id: 摄像头ID（单摄像头模式下固定为1）
+            camera_id: 摄像头ID
             frame: 图像帧
             detection: 检测结果
             location: 位置描述
@@ -72,7 +72,7 @@ class EventService:
             screenshot_path = self._save_screenshot(frame, detection)
 
             event = Event(
-                camera_id=1,
+                camera_id=camera_id,
                 anomaly_type=detection['class_name_cn'],
                 confidence=detection['confidence'],
                 screenshot_path=screenshot_path,
@@ -82,7 +82,7 @@ class EventService:
             db.session.add(event)
             db.session.commit()
 
-            logger.info(f"创建异常事件: type={event.anomaly_type}, confidence={event.confidence:.2f}")
+            logger.info(f"创建异常事件: camera_id={camera_id}, type={event.anomaly_type}, confidence={event.confidence:.2f}")
 
             self._trigger_alert(event, location)
 
@@ -199,15 +199,17 @@ class EventService:
         if not event:
             return None
 
-        camera = Camera.get_single_camera()
+        camera = Camera.get_camera_by_id(event.camera_id)
 
         return {
             'id': event.id,
             'camera_id': event.camera_id,
+            'camera_name': camera.name if camera else '未知摄像头',
             'camera_location': camera.location if camera else '',
             'anomaly_type': event.anomaly_type,
             'confidence': event.confidence,
             'screenshot_path': event.screenshot_path,
+            'status': event.status or 'pending',
             'created_at': event.created_at.isoformat()
         }
 
@@ -216,22 +218,29 @@ class EventService:
         多维度查询异常事件
 
         Args:
+            camera_id: 摄像头ID（可选）
             anomaly_type: 异常类型（可选）
             start_time: 开始时间（可选）
             end_time: 结束时间（可选）
+            status: 事件状态（可选，pending/processed）
             page: 页码（默认1）
             page_size: 每页数量（默认20）
 
         Returns:
             分页查询结果（包含统计信息）
         """
+        camera_id = kwargs.get('camera_id')
         anomaly_type = kwargs.get('anomaly_type')
         start_time = kwargs.get('start_time')
         end_time = kwargs.get('end_time')
+        status = kwargs.get('status')
         page = int(kwargs.get('page', 1))
         page_size = int(kwargs.get('page_size', 20))
 
         query = Event.query
+
+        if camera_id:
+            query = query.filter(Event.camera_id == camera_id)
 
         if anomaly_type:
             query = query.filter(Event.anomaly_type == anomaly_type)
@@ -246,34 +255,46 @@ class EventService:
                 end_time = datetime.fromisoformat(end_time)
             query = query.filter(Event.created_at <= end_time)
 
+        if status:
+            query = query.filter(Event.status == status)
+
         fall_count = query.filter(Event.anomaly_type == '摔倒').count()
         gather_count = query.filter(Event.anomaly_type == '人群聚集').count()
+        pending_count = query.filter(Event.status == 'pending').count()
+        processed_count = query.filter(Event.status == 'processed').count()
 
         avg_confidence_result = db.session.query(
             db.func.avg(Event.confidence)
         ).select_from(Event)
+        if camera_id:
+            avg_confidence_result = avg_confidence_result.filter(Event.camera_id == camera_id)
         if anomaly_type:
             avg_confidence_result = avg_confidence_result.filter(Event.anomaly_type == anomaly_type)
         if start_time:
             avg_confidence_result = avg_confidence_result.filter(Event.created_at >= start_time)
         if end_time:
             avg_confidence_result = avg_confidence_result.filter(Event.created_at <= end_time)
+        if status:
+            avg_confidence_result = avg_confidence_result.filter(Event.status == status)
         avg_confidence = avg_confidence_result.scalar() or 0
 
         query = query.order_by(Event.created_at.desc())
 
         pagination = query.paginate(page=page, per_page=page_size, error_out=False)
 
-        camera = Camera.get_single_camera()
+        cameras = {c.id: c for c in Camera.get_all_cameras()}
         events = []
         for event in pagination.items:
+            camera = cameras.get(event.camera_id)
             events.append({
                 'id': event.id,
                 'camera_id': event.camera_id,
+                'camera_name': camera.name if camera else '未知摄像头',
                 'camera_location': camera.location if camera else '',
                 'anomaly_type': event.anomaly_type,
                 'confidence': event.confidence,
                 'screenshot_path': event.screenshot_path,
+                'status': event.status or 'pending',
                 'created_at': event.created_at.isoformat()
             })
 
@@ -286,6 +307,8 @@ class EventService:
             'stats': {
                 'fall_count': fall_count,
                 'gather_count': gather_count,
+                'pending_count': pending_count,
+                'processed_count': processed_count,
                 'avg_confidence': round(avg_confidence, 4) if avg_confidence else 0
             }
         }
@@ -302,20 +325,55 @@ class EventService:
         """
         events = Event.query.order_by(Event.created_at.desc()).limit(limit).all()
 
-        camera = Camera.get_single_camera()
+        cameras = {c.id: c for c in Camera.get_all_cameras()}
         result = []
         for event in events:
+            camera = cameras.get(event.camera_id)
             result.append({
                 'id': event.id,
                 'camera_id': event.camera_id,
+                'camera_name': camera.name if camera else '未知摄像头',
                 'camera_location': camera.location if camera else '',
                 'anomaly_type': event.anomaly_type,
                 'confidence': event.confidence,
                 'screenshot_path': event.screenshot_path,
+                'status': event.status or 'pending',
                 'created_at': event.created_at.isoformat()
             })
 
         return result
+
+    def update_event_status(self, event_id: int, status: str) -> bool:
+        """
+        更新事件状态
+
+        Args:
+            event_id: 事件ID
+            status: 新状态（pending/processed）
+
+        Returns:
+            是否成功更新
+        """
+        if status not in ['pending', 'processed']:
+            logger.warning(f"无效的事件状态: {status}")
+            return False
+
+        try:
+            event = Event.query.get(event_id)
+            if not event:
+                logger.warning(f"事件 {event_id} 不存在")
+                return False
+
+            event.status = status
+            db.session.commit()
+
+            logger.info(f"事件 {event_id} 状态已更新为: {status}")
+            return True
+
+        except Exception as e:
+            db.session.rollback()
+            logger.error(f"更新事件状态失败: {e}")
+            return False
 
     def get_event_statistics(self, days: int = 7) -> Dict:
         """

@@ -1,5 +1,5 @@
 """
-视频流相关路由 - 单摄像头模式
+视频流相关路由 - 多摄像头模式
 支持 RTSP 视频流和本地视频文件检测
 """
 from flask import Blueprint, request, jsonify, Response
@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 from datetime import datetime
 import logging
+import time
 
 from app.services.stream_service import stream_service
 from app.services.detector_service import detector
@@ -26,6 +27,7 @@ def start_stream():
         source: 视频源（RTSP地址或视频文件路径）
         location: 位置描述
         source_type: 视频源类型 ('rtsp' 或 'file')
+        camera_id: 摄像头ID
 
     Returns:
         JSON: 启动结果
@@ -35,8 +37,9 @@ def start_stream():
         source = data.get('source')
         location = data.get('location')
         source_type = data.get('source_type')
+        camera_id = data.get('camera_id')
 
-        success = stream_service.start_stream(source, location, source_type)
+        success = stream_service.start_stream(source, location, source_type, camera_id)
         if success:
             return jsonify(make_response_data(message="视频流已启动"))
         else:
@@ -51,11 +54,17 @@ def stop_stream():
     """
     停止视频流检测
 
+    Request Body:
+        camera_id: 摄像头ID（可选，不传则停止所有）
+
     Returns:
         JSON: 停止结果
     """
     try:
-        success = stream_service.stop_stream()
+        data = request.get_json() or {}
+        camera_id = data.get('camera_id')
+
+        success = stream_service.stop_stream(camera_id)
         return jsonify(make_response_data(message="视频流已停止" if success else "视频流未运行"))
     except Exception as e:
         logger.error(f"停止视频流失败: {e}")
@@ -67,11 +76,15 @@ def get_stream_status():
     """
     获取视频流状态
 
+    Query Parameters:
+        camera_id: 摄像头ID（可选）
+
     Returns:
         JSON: 流状态信息
     """
     try:
-        status = stream_service.get_stream_status()
+        camera_id = request.args.get('camera_id', type=int)
+        status = stream_service.get_stream_status(camera_id)
         return jsonify(make_response_data(data=status))
     except Exception as e:
         logger.error(f"获取流状态失败: {e}")
@@ -83,15 +96,19 @@ def get_stream_frame():
     """
     获取最新帧图像（带检测框）
 
+    Query Parameters:
+        camera_id: 摄像头ID（可选）
+
     Returns:
         Response: JPEG 图像
     """
     try:
-        frame = stream_service.get_latest_frame()
+        camera_id = request.args.get('camera_id', type=int)
+        frame = stream_service.get_latest_frame(camera_id)
         if frame is None:
             return jsonify(make_response_data(message="流未启动", code=404)), 404
 
-        detections = stream_service.get_latest_detections()
+        detections = stream_service.get_latest_detections(camera_id)
         annotated_frame = detector.draw_detections(frame, detections)
 
         ret, buffer = cv2.imencode('.jpg', annotated_frame)
@@ -116,11 +133,15 @@ def get_stream_detections():
     """
     获取最新检测结果
 
+    Query Parameters:
+        camera_id: 摄像头ID（可选）
+
     Returns:
         JSON: 检测结果列表
     """
     try:
-        detections = stream_service.get_latest_detections()
+        camera_id = request.args.get('camera_id', type=int)
+        detections = stream_service.get_latest_detections(camera_id)
         return jsonify(make_response_data(data=detections))
     except Exception as e:
         logger.error(f"获取检测结果失败: {e}")
@@ -132,28 +153,32 @@ def get_stream_feed():
     """
     获取MJPEG视频流（用于前端img标签显示）
 
+    Query Parameters:
+        camera_id: 摄像头ID（可选）
+
     Returns:
         Response: MJPEG流
     """
+    camera_id = request.args.get('camera_id', type=int)
+
     def generate_frames():
         while True:
             try:
-                frame = stream_service.get_latest_frame()
+                frame = stream_service.get_latest_frame(camera_id)
                 if frame is not None:
-                    detections = stream_service.get_latest_detections()
+                    detections = stream_service.get_latest_detections(camera_id)
                     annotated_frame = detector.draw_detections(frame, detections)
                     ret, buffer = cv2.imencode('.jpg', annotated_frame)
                     if ret:
                         yield (b'--frame\r\n'
                                b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
-                import time
                 time.sleep(0.033)
             except Exception as e:
                 logger.error(f"生成视频帧失败: {e}")
                 break
 
     try:
-        status = stream_service.get_stream_status()
+        status = stream_service.get_stream_status(camera_id)
         if not status or not status.get('is_running'):
             return jsonify(make_response_data(message="流未启动", code=404)), 404
 
@@ -169,51 +194,6 @@ def get_stream_feed():
     except Exception as e:
         logger.error(f"获取视频流失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
-
-
-@stream_bp.route('/api/camera', methods=['GET'])
-def get_camera():
-    """
-    获取摄像头信息
-
-    Returns:
-        JSON: 摄像头信息
-    """
-    try:
-        camera = stream_service.get_camera_info()
-        return jsonify(make_response_data(data=camera))
-    except Exception as e:
-        logger.error(f"获取摄像头信息失败: {e}")
-        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
-
-
-@stream_bp.route('/api/camera', methods=['PUT'])
-def update_camera():
-    """
-    更新摄像头配置
-
-    Request Body:
-        url: RTSP 地址或文件路径（可选）
-        location: 位置描述（可选）
-        source_type: 视频源类型 'rtsp' 或 'file'（可选）
-
-    Returns:
-        JSON: 更新结果
-    """
-    try:
-        data = request.get_json()
-        url = data.get('url')
-        location = data.get('location')
-        source_type = data.get('source_type')
-
-        success = stream_service.update_camera(url, location, source_type)
-        if success:
-            return jsonify(make_response_data(message="摄像头配置更新成功"))
-        else:
-            return jsonify(make_response_data(message="更新失败", code=400)), 400
-    except Exception as e:
-        logger.error(f"更新摄像头配置失败: {e}")
-        return jsonify(make_response_data(message=f"更新失败: {e}", code=500)), 500
 
 
 @stream_bp.route('/api/streams/videos/list', methods=['GET'])
