@@ -68,12 +68,12 @@
         </el-table-column>
 
         <el-table-column
-          prop="location"
+          prop="camera_location"
           label="位置"
           min-width="150"
         >
           <template #default="{ row }">
-            {{ row.location || '-' }}
+            {{ row.camera_location || '-' }}
           </template>
         </el-table-column>
 

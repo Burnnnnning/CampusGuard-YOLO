@@ -326,14 +326,12 @@ const handleQuery = async () => {
       anomaly_type: queryForm.value.anomalyType,
       start_time,
       end_time,
-      limit: queryForm.value.minConfidence ? undefined : pagination.value.pageSize,
-      offset: (pagination.value.page - 1) * pagination.value.pageSize
+      page: pagination.value.page,
+      page_size: pagination.value.pageSize
     }
 
     const response = await getEvents(params)
     const data = response?.data?.events || []
-
-    console.log('API响应:', response) // 调试日志
 
     // 客户端过滤置信度
     let filteredData = data

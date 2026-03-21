@@ -36,8 +36,8 @@ export function formatDateRange(range) {
     return { start_time: null, end_time: null }
   }
   return {
-    start_time: dayjs(range[0]).toISOString(),
-    end_time: dayjs(range[1]).toISOString()
+    start_time: dayjs(range[0]).startOf('day').format('YYYY-MM-DD HH:mm:ss'),
+    end_time: dayjs(range[1]).endOf('day').format('YYYY-MM-DD HH:mm:ss')
   }
 }
 
