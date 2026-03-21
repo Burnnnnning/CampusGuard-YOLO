@@ -213,6 +213,7 @@ import {
 import AppLayout from '@/components/common/AppLayout.vue'
 import EventList from '@/components/common/EventList.vue'
 import { getEvents, getEvent } from '@/api/event'
+import { getCamera } from '@/api/stream'
 import {
   formatDateTime,
   formatConfidence,
@@ -227,8 +228,7 @@ import {
   getConfidenceColor
 } from '@/constants'
 
-// 摄像头列表（使用常量）
-const cameraList = [{ id: 1, name: CAMERA_CONFIG.DEFAULT_CAMERA.location || '默认摄像头' }]
+const cameraList = ref([{ id: 1, name: CAMERA_CONFIG.DEFAULT_CAMERA.location || '默认摄像头' }])
 
 // 查询表单
 const queryForm = ref({
@@ -459,8 +459,22 @@ const handleShare = () => {
   ElMessage.info('分享功能开发中...')
 }
 
-// 页面加载
+const loadCameraInfo = async () => {
+  try {
+    const response = await getCamera()
+    if (response?.data) {
+      cameraList.value = [{
+        id: response.data.id || 1,
+        name: response.data.location || '默认摄像头'
+      }]
+    }
+  } catch (error) {
+    console.warn('获取摄像头信息失败:', error)
+  }
+}
+
 onMounted(() => {
+  loadCameraInfo()
   handleQuery()
 })
 </script>

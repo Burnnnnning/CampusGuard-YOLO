@@ -193,7 +193,7 @@ def update_camera():
     更新摄像头配置
 
     Request Body:
-        rtsp_url: RTSP 地址或文件路径（可选）
+        url: RTSP 地址或文件路径（可选）
         location: 位置描述（可选）
         source_type: 视频源类型 'rtsp' 或 'file'（可选）
 
@@ -202,11 +202,11 @@ def update_camera():
     """
     try:
         data = request.get_json()
-        rtsp_url = data.get('rtsp_url')
+        url = data.get('url')
         location = data.get('location')
         source_type = data.get('source_type')
 
-        success = stream_service.update_camera(rtsp_url, location, source_type)
+        success = stream_service.update_camera(url, location, source_type)
         if success:
             return jsonify(make_response_data(message="摄像头配置更新成功"))
         else:

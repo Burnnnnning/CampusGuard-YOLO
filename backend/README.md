@@ -100,7 +100,7 @@ curl -X POST http://localhost:5000/stream/start \
 | ---------- | ------------ | --------- |
 | id         | INT          | 自增主键      |
 | camera_id | INT          | 摄像头ID（唯一） |
-| rtsp_url  | VARCHAR(512) | RTSP视频流地址 |
+| url       | VARCHAR(512) | 视频流地址    |
 | location   | VARCHAR(255) | 摄像头位置     |
 | status     | VARCHAR(20)  | 状态        |
 

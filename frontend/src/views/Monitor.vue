@@ -191,7 +191,7 @@ const loadCameraConfig = async () => {
   try {
     const response = await getCamera()
     if (response?.data) {
-      cameraSource.value = response.data.rtsp_url
+      cameraSource.value = response.data.url
       cameraLocation.value = response.data.location
       cameraSourceType.value = response.data.source_type || 'file'
     }
@@ -242,7 +242,7 @@ onUnmounted(() => {
   border-radius: 8px;
   padding: 20px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
+  overflow: auto;
 }
 
 .section-header {
@@ -272,9 +272,8 @@ onUnmounted(() => {
 }
 
 .single-stream-container {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
+  width: 100%;
 }
 
 .alerts-section {

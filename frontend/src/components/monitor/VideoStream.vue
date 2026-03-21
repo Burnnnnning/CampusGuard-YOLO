@@ -259,7 +259,7 @@ const saveConfig = async () => {
   try {
     await updateCamera({
       location: editForm.value.location,
-      rtsp_url: editForm.value.source,
+      url: editForm.value.source,
       source_type: editForm.value.sourceType
     })
 

@@ -10,6 +10,8 @@ import threading
 import logging
 import torch
 import torch.serialization
+from PIL import Image, ImageDraw, ImageFont
+import os
 
 from app.config import Config
 
@@ -39,7 +41,9 @@ class DetectorService:
             self.model_classes = Config.MODEL_CLASSES
             self.device = Config.DEVICE
             self.use_gpu = Config.USE_GPU
+            self.font = None
             self._load_model()
+            self._load_font()
 
     def _load_model(self):
         """加载 YOLO 模型"""
@@ -72,6 +76,33 @@ class DetectorService:
             torch.load = original_load
             logger.error(f"YOLO 模型加载失败: {e}")
             raise
+
+    def _load_font(self):
+        """加载中文字体"""
+        font_paths = [
+            'C:/Windows/Fonts/simhei.ttf',
+            'C:/Windows/Fonts/msyh.ttc',
+            'C:/Windows/Fonts/simsun.ttc',
+            '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+            '/System/Library/Fonts/PingFang.ttc',
+        ]
+        
+        for font_path in font_paths:
+            if os.path.exists(font_path):
+                try:
+                    self.font = ImageFont.truetype(font_path, 20)
+                    logger.info(f"中文字体加载成功: {font_path}")
+                    return
+                except Exception as e:
+                    logger.warning(f"加载字体失败 {font_path}: {e}")
+        
+        try:
+            self.font = ImageFont.load_default()
+            logger.warning("使用默认字体，中文可能无法正常显示")
+        except Exception as e:
+            logger.error(f"加载默认字体失败: {e}")
+            self.font = None
 
     def detect(self, frame: np.ndarray) -> List[Dict]:
         """
@@ -215,30 +246,56 @@ class DetectorService:
         Returns:
             绘制了检测框的图像
         """
+        if len(detections) == 0:
+            return frame
+        
+        if self.font is None:
+            annotated_frame = frame.copy()
+            for detection in detections:
+                bbox = detection['bbox']
+                class_name_cn = detection['class_name_cn']
+                confidence = detection['confidence']
+                is_anomaly = detection['is_anomaly']
+                color = (0, 0, 255) if is_anomaly else (0, 255, 0)
+                cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
+                label = f"{class_name_cn}: {confidence:.2f}"
+                cv2.putText(annotated_frame, label, (bbox[0], bbox[1] - 10),
+                           cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+            return annotated_frame
+        
         annotated_frame = frame.copy()
-
+        
         for detection in detections:
             bbox = detection['bbox']
             class_name_cn = detection['class_name_cn']
             confidence = detection['confidence']
             is_anomaly = detection['is_anomaly']
-
-            # 异常行为用红色，正常行为用绿色
+            
             color = (0, 0, 255) if is_anomaly else (0, 255, 0)
-
-            # 绘制边界框
-            cv2.rectangle(annotated_frame,
-                         (bbox[0], bbox[1]),
-                         (bbox[2], bbox[3]),
-                         color, 2)
-
-            # 绘制标签
+            
+            cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
+        
+        pil_image = Image.fromarray(cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB))
+        draw = ImageDraw.Draw(pil_image)
+        
+        for detection in detections:
+            bbox = detection['bbox']
+            class_name_cn = detection['class_name_cn']
+            confidence = detection['confidence']
+            is_anomaly = detection['is_anomaly']
+            
+            if is_anomaly:
+                color_rgb = (255, 0, 0)
+            else:
+                color_rgb = (0, 255, 0)
+            
             label = f"{class_name_cn}: {confidence:.2f}"
-            cv2.putText(annotated_frame, label,
-                       (bbox[0], bbox[1] - 10),
-                       cv2.FONT_HERSHEY_SIMPLEX,
-                       0.5, color, 2)
-
+            
+            text_position = (bbox[0], max(0, bbox[1] - 25))
+            draw.text(text_position, label, font=self.font, fill=color_rgb)
+        
+        annotated_frame = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
+        
         return annotated_frame
 
     def set_confidence_threshold(self, threshold: float):

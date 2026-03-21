@@ -7,6 +7,7 @@ import numpy as np
 from typing import List, Dict, Optional
 from datetime import datetime, timedelta
 import logging
+from PIL import Image, ImageDraw, ImageFont
 
 from app.models import Event, Camera, db
 from app.config import Config
@@ -22,6 +23,35 @@ class EventService:
         self.screenshot_dir = os.path.join(os.path.dirname(__file__), '..', '..', 'screenshots', 'events')
         os.makedirs(self.screenshot_dir, exist_ok=True)
         self.alert_callbacks = []
+        self.font = None
+        self._load_font()
+    
+    def _load_font(self):
+        """加载中文字体"""
+        font_paths = [
+            'C:/Windows/Fonts/simhei.ttf',
+            'C:/Windows/Fonts/msyh.ttc',
+            'C:/Windows/Fonts/simsun.ttc',
+            '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+            '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+            '/System/Library/Fonts/PingFang.ttc',
+        ]
+        
+        for font_path in font_paths:
+            if os.path.exists(font_path):
+                try:
+                    self.font = ImageFont.truetype(font_path, 20)
+                    logger.info(f"中文字体加载成功: {font_path}")
+                    return
+                except Exception as e:
+                    logger.warning(f"加载字体失败 {font_path}: {e}")
+        
+        try:
+            self.font = ImageFont.load_default()
+            logger.warning("使用默认字体，中文可能无法正常显示")
+        except Exception as e:
+            logger.error(f"加载默认字体失败: {e}")
+            self.font = None
 
     def create_event(self, camera_id: int, frame: np.ndarray, detection: Dict, location: str = "") -> Event:
         """
@@ -101,10 +131,18 @@ class EventService:
                     (0, 0, 255), 2)
 
         label = f"{detection['class_name_cn']}: {detection['confidence']:.2f}"
-        cv2.putText(annotated, label,
-                   (bbox[0], bbox[1] - 10),
-                   cv2.FONT_HERSHEY_SIMPLEX,
-                   0.5, (0, 0, 255), 2)
+        
+        if self.font is not None:
+            pil_image = Image.fromarray(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB))
+            draw = ImageDraw.Draw(pil_image)
+            text_position = (bbox[0], max(0, bbox[1] - 25))
+            draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
+            annotated = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
+        else:
+            cv2.putText(annotated, label,
+                       (bbox[0], bbox[1] - 10),
+                       cv2.FONT_HERSHEY_SIMPLEX,
+                       0.5, (0, 0, 255), 2)
 
         return annotated
 

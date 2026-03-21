@@ -21,7 +21,7 @@ class Camera(db.Model):
 
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     camera_id = db.Column(db.Integer, default=1)
-    rtsp_url = db.Column(db.String(512), nullable=False)
+    url = db.Column(db.String(512), nullable=False)
     location = db.Column(db.String(255))
     status = db.Column(db.String(20), default='stopped')
     source_type = db.Column(db.String(20), default='file')
@@ -33,7 +33,7 @@ class Camera(db.Model):
         if not camera:
             camera = Camera(
                 camera_id=1,
-                rtsp_url='videos/video01.mp4',
+                url='videos/video01.mp4',
                 location='默认摄像头',
                 status='stopped',
                 source_type='file'

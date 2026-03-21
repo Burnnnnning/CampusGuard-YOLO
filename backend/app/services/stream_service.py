@@ -65,7 +65,7 @@ class StreamService:
         self.event_cooldown = 3.0
         # 待处理事件 - 存储延迟截屏的事件
         self.pending_events = {}  # {anomaly_type: {'detection': detection, 'location': location, 'timer': timer}}
-        self.screenshot_delay = 3.0  # 截屏间隔时间（秒）
+        self.screenshot_delay = 1.0  # 截屏间隔时间（秒）
         # 持续截屏状态 - 跟踪每种异常类型的持续截屏定时器
         self.continuous_screenshot_timers = {}  # {anomaly_type: {'timer': timer, 'location': location}}
 
@@ -87,7 +87,7 @@ class StreamService:
 
         camera = Camera.get_single_camera()
 
-        video_source = source or camera.rtsp_url
+        video_source = source or camera.url
         camera_location = location or camera.location
         video_source_type = source_type or camera.source_type
 
@@ -109,7 +109,7 @@ class StreamService:
         self.stream_thread = thread
         thread.start()
 
-        camera.rtsp_url = video_source
+        camera.url = video_source
         camera.location = camera_location
         camera.source_type = video_source_type
         camera.status = 'running'
@@ -201,7 +201,7 @@ class StreamService:
 
         self.active_stream = {
             'location': location,
-            'rtsp_url': rtsp_url,
+            'url': rtsp_url,
             'source_type': 'file' if is_video_file else 'rtsp',
             'start_time': datetime.now(),
             'frame_count': 0,
@@ -435,18 +435,18 @@ class StreamService:
         return {
             'id': camera.id,
             'camera_id': camera.camera_id,
-            'rtsp_url': camera.rtsp_url,
+            'url': camera.url,
             'location': camera.location,
             'status': status,
             'source_type': camera.source_type
         }
 
-    def update_camera(self, rtsp_url: str = None, location: str = None, source_type: str = None) -> bool:
+    def update_camera(self, url: str = None, location: str = None, source_type: str = None) -> bool:
         """
         更新摄像头配置
 
         Args:
-            rtsp_url: RTSP地址或文件路径
+            url: RTSP地址或文件路径
             location: 位置描述
             source_type: 视频源类型 ('rtsp' 或 'file')
 
@@ -456,8 +456,8 @@ class StreamService:
         try:
             camera = Camera.get_single_camera()
             
-            if rtsp_url:
-                camera.rtsp_url = rtsp_url
+            if url:
+                camera.url = url
             if location is not None:
                 camera.location = location
             if source_type is not None:
