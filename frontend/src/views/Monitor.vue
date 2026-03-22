@@ -77,31 +77,50 @@
         <div class="alerts-list">
           <div v-for="alert in filteredAlerts" :key="alert.id" class="alert-item"
             :class="`alert-${getAlertLevel(alert.anomaly_type)}`">
-            <div class="alert-info">
-              <el-tag :type="getAnomalyTypeTagType(alert.anomaly_type)" size="small">
-                {{ alert.anomaly_type }}
-              </el-tag>
-              <span class="alert-camera">{{ alert.camera_name || alert.camera_location }}</span>
-              <span class="alert-time">{{ formatRelativeTime(alert.created_at) }}</span>
+            <div class="alert-main">
+              <div class="alert-header">
+                <el-tag :type="getAnomalyTypeTagType(alert.anomaly_type)" size="default" effect="dark">
+                  {{ alert.anomaly_type }}
+                </el-tag>
+                <el-tag 
+                  :type="alert.status === 'pending' ? 'warning' : 'success'" 
+                  size="small"
+                  effect="plain"
+                >
+                  {{ alert.status === 'pending' ? '待处理' : '已处理' }}
+                </el-tag>
+              </div>
+              <div class="alert-meta">
+                <span class="alert-camera">
+                  <el-icon><VideoCamera /></el-icon>
+                  {{ alert.camera_name || alert.camera_location || '未知摄像头' }}
+                </span>
+                <span class="alert-time">
+                  <el-icon><Clock /></el-icon>
+                  {{ formatRelativeTime(alert.created_at) }}
+                </span>
+              </div>
             </div>
             <div class="alert-actions">
               <el-button
                 v-if="alert.status === 'pending'"
-                link
                 type="success"
+                size="small"
+                plain
                 @click="handleMarkProcessed(alert)"
               >
                 标记已处理
               </el-button>
               <el-button
                 v-else
-                link
                 type="warning"
+                size="small"
+                plain
                 @click="handleMarkPending(alert)"
               >
                 标记待处理
               </el-button>
-              <el-button link type="primary" :icon="View" @click="handleViewAlert(alert)">
+              <el-button type="primary" size="small" :icon="View" @click="handleViewAlert(alert)">
                 查看
               </el-button>
             </div>
@@ -124,16 +143,16 @@
         <el-form-item label="摄像头名称" prop="name">
           <el-input v-model="newCameraForm.name" placeholder="请输入摄像头名称，如：操场入口" />
         </el-form-item>
-        <el-form-item label="位置描述" prop="location">
-          <el-input v-model="newCameraForm.location" placeholder="请输入位置描述" />
-        </el-form-item>
         <el-form-item label="视频源类型" prop="source_type">
           <el-radio-group v-model="newCameraForm.source_type">
             <el-radio value="file">视频文件</el-radio>
             <el-radio value="rtsp">RTSP流</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item :label="newCameraForm.source_type === 'rtsp' ? 'RTSP地址' : '视频文件路径'" prop="url">
+        <el-form-item prop="url">
+          <template #label>
+            <span>{{ newCameraForm.source_type === 'rtsp' ? 'RTSP地址' : '视频路径' }}</span>
+          </template>
           <el-input
             v-model="newCameraForm.url"
             :placeholder="newCameraForm.source_type === 'rtsp' ? 'rtsp://...' : 'videos/video01.mp4'"
@@ -155,7 +174,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  Monitor, Warning, View, Plus
+  Monitor, Warning, View, Plus, VideoCamera, Clock
 } from '@element-plus/icons-vue'
 import AppLayout from '@/components/common/AppLayout.vue'
 import VideoStream from '@/components/monitor/VideoStream.vue'
@@ -195,7 +214,6 @@ const isAddingCamera = ref(false)
 const cameraFormRef = ref(null)
 const newCameraForm = ref({
   name: '',
-  location: '',
   url: '',
   source_type: 'file'
 })
@@ -220,7 +238,6 @@ const setStreamRef = (cameraId, el) => {
 const showAddCameraDialog = () => {
   newCameraForm.value = {
     name: '',
-    location: '',
     url: '',
     source_type: 'file'
   }
@@ -457,8 +474,14 @@ onUnmounted(() => {
 
 .cameras-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 20px;
+}
+
+@media (max-width: 1200px) {
+  .cameras-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .camera-card {
@@ -526,53 +549,74 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-right: 4px;
 }
 
 .alert-item {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px;
-  border-radius: 6px;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: 8px;
   border-left: 4px solid var(--border-light);
   background: #f9fafc;
   transition: all 0.3s;
+  gap: 12px;
 
   &:hover {
     background: #f5f7fa;
+    transform: translateX(2px);
   }
 
   &.alert-critical {
     border-left-color: var(--danger-color);
-    background: #fef2f2;
+    background: linear-gradient(90deg, #fef2f2 0%, #fff 100%);
   }
 
   &.alert-high {
     border-left-color: var(--warning-color);
-    background: #fff7e6;
+    background: linear-gradient(90deg, #fff7e6 0%, #fff 100%);
   }
 }
 
-.alert-info {
+.alert-main {
+  flex: 1;
+}
+
+.alert-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 1;
-  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.alert-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .alert-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-light);
 }
 
 .alert-camera {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   color: var(--text-regular);
 }
 
 .alert-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   color: var(--text-secondary);
 }

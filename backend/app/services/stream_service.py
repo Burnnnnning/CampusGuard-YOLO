@@ -63,6 +63,7 @@ class StreamService:
         self.event_worker_thread.start()
         self.last_event_time = {}
         self.event_cooldown = 3.0
+        self.detection_interval = 3
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None, camera_id: int = None) -> bool:
         """
@@ -271,7 +272,7 @@ class StreamService:
                         pass
 
                 if is_video_file:
-                    cv2.waitKey(33)
+                    time.sleep(0.033)
 
         except Exception as e:
             logger.error(f"处理视频流时出错: {e}")
@@ -279,9 +280,10 @@ class StreamService:
             cap.release()
 
     def _detection_worker(self, camera_id: int, location: str):
-        """检测线程 - 独立运行YOLO检测"""
+        """检测线程 - 独立运行YOLO检测，采用跳帧策略"""
         detection_count = 0
         detection_start_time = time.time()
+        frame_count = 0
         
         while camera_id in self.stop_events and not self.stop_events[camera_id].is_set():
             try:
@@ -292,6 +294,10 @@ class StreamService:
                 continue
 
             try:
+                frame_count += 1
+                if frame_count % self.detection_interval != 0:
+                    continue
+                
                 detections = detector.detect(frame)
                 
                 detection_count += 1

@@ -313,7 +313,7 @@ const startFpsCounter = () => {
   fps.value = 0
   fpsTimer = setInterval(async () => {
     try {
-      const response = await getStreamStatus()
+      const response = await getStreamStatus(props.cameraId)
       if (response.data && response.data.fps !== undefined) {
         fps.value = response.data.fps
       }
@@ -338,12 +338,13 @@ const setLastAnomaly = (anomaly) => {
 defineExpose({
   startStream,
   stopStream,
-  setLastAnomaly
+  setLastAnomaly,
+  isRunning
 })
 
 const checkStreamStatus = async () => {
   try {
-    const response = await getStreamStatus()
+    const response = await getStreamStatus(props.cameraId)
     if (response?.data?.is_running) {
       isRunning.value = true
       startFpsCounter()
@@ -438,6 +439,8 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  background: #000;
+  will-change: contents;
 }
 
 .fps-counter {

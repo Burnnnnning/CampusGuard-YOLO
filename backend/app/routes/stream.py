@@ -162,20 +162,34 @@ def get_stream_feed():
     camera_id = request.args.get('camera_id', type=int)
 
     def generate_frames():
+        last_frame_time = 0
+        target_fps = 25
+        frame_interval = 1.0 / target_fps
+        
         while True:
             try:
+                current_time = time.time()
+                elapsed = current_time - last_frame_time
+                
+                if elapsed < frame_interval:
+                    time.sleep(frame_interval - elapsed)
+                
                 frame = stream_service.get_latest_frame(camera_id)
                 if frame is not None:
                     detections = stream_service.get_latest_detections(camera_id)
                     annotated_frame = detector.draw_detections(frame, detections)
-                    ret, buffer = cv2.imencode('.jpg', annotated_frame)
+                    
+                    encode_params = [cv2.IMWRITE_JPEG_QUALITY, 80]
+                    ret, buffer = cv2.imencode('.jpg', annotated_frame, encode_params)
                     if ret:
+                        last_frame_time = time.time()
                         yield (b'--frame\r\n'
                                b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
-                time.sleep(0.033)
+                else:
+                    time.sleep(0.05)
             except Exception as e:
                 logger.error(f"生成视频帧失败: {e}")
-                break
+                time.sleep(0.1)
 
     try:
         status = stream_service.get_stream_status(camera_id)
@@ -188,7 +202,8 @@ def get_stream_feed():
             headers={
                 'Cache-Control': 'no-store, no-cache, must-revalidate',
                 'Pragma': 'no-cache',
-                'Access-Control-Allow-Origin': '*'
+                'Access-Control-Allow-Origin': '*',
+                'Connection': 'keep-alive'
             }
         )
     except Exception as e:

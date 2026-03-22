@@ -55,7 +55,12 @@ def get_system_status():
         disk = psutil.disk_usage('/')
 
         stream_status = stream_service.get_stream_status()
-        is_streaming = stream_status.get('is_running', False) if stream_status else False
+        if isinstance(stream_status, list):
+            is_streaming = len(stream_status) > 0
+            location = stream_status[0].get('location', '') if stream_status else ''
+        else:
+            is_streaming = stream_status.get('is_running', False) if stream_status else False
+            location = stream_status.get('location', '') if stream_status else ''
 
         recent_stats = event_service.get_alerts_summary(hours=1)
 
@@ -78,7 +83,7 @@ def get_system_status():
             },
             'stream': {
                 'is_running': is_streaming,
-                'location': stream_status.get('location', '') if stream_status else ''
+                'location': location
             },
             'events': {
                 'recent_hour_count': recent_stats.get('recent_count', 0)
@@ -139,7 +144,10 @@ def health_check():
         db.session.execute(db.text('SELECT 1'))
 
         stream_status = stream_service.get_stream_status()
-        is_streaming = stream_status.get('is_running', False) if stream_status else False
+        if isinstance(stream_status, list):
+            is_streaming = len(stream_status) > 0
+        else:
+            is_streaming = stream_status.get('is_running', False) if stream_status else False
 
         health = {
             'status': 'healthy',
@@ -176,7 +184,10 @@ def get_database_status():
         event_count = Event.query.count()
 
         stream_status = stream_service.get_stream_status()
-        is_streaming = stream_status.get('is_running', False) if stream_status else False
+        if isinstance(stream_status, list):
+            is_streaming = len(stream_status) > 0
+        else:
+            is_streaming = stream_status.get('is_running', False) if stream_status else False
 
         db_status = {
             'camera': {
@@ -225,7 +236,12 @@ def get_system_statistics():
     """
     try:
         stream_status = stream_service.get_stream_status()
-        is_streaming = stream_status.get('is_running', False) if stream_status else False
+        if isinstance(stream_status, list):
+            is_streaming = len(stream_status) > 0
+            location = stream_status[0].get('location', '') if stream_status else ''
+        else:
+            is_streaming = stream_status.get('is_running', False) if stream_status else False
+            location = stream_status.get('location', '') if stream_status else ''
 
         event_stats = event_service.get_event_statistics(days=30)
         recent_stats = event_service.get_alerts_summary(hours=24)
@@ -233,7 +249,7 @@ def get_system_statistics():
         statistics = {
             'stream': {
                 'is_running': is_streaming,
-                'location': stream_status.get('location', '') if stream_status else ''
+                'location': location
             },
             'events': {
                 'total_30_days': event_stats['total_count'],

@@ -49,6 +49,23 @@
         </el-table-column>
 
         <el-table-column
+          prop="status"
+          label="状态"
+          width="100"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag 
+              :type="row.status === 'pending' ? 'warning' : 'success'" 
+              size="default"
+              effect="plain"
+            >
+              {{ row.status === 'pending' ? '待处理' : '已处理' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column
           prop="confidence"
           label="置信度"
           width="120"

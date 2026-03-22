@@ -17,16 +17,14 @@ CREATE TABLE `camera` (
 
 CREATE TABLE `events` (
     `id` INT(11) NOT NULL AUTO_INCREMENT,
-    `camera_id` INT(11) NOT NULL DEFAULT 1 COMMENT '摄像头ID',
+    `camera_id` INT(11) NOT NULL COMMENT '摄像头ID',
     `anomaly_type` VARCHAR(50) NOT NULL COMMENT '异常类型',
     `confidence` FLOAT COMMENT '置信度',
     `screenshot_path` VARCHAR(512) COMMENT '截图路径',
     `status` VARCHAR(20) DEFAULT 'pending' COMMENT '事件状态: pending(待处理) 或 processed(已处理)',
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
-    KEY `idx_camera_id` (`camera_id`),
-    KEY `idx_created_at` (`created_at`),
-    KEY `idx_status` (`status`)
+    CONSTRAINT `fk_events_camera` FOREIGN KEY (`camera_id`) REFERENCES `camera` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
 INSERT INTO `camera` (`name`, `url`, `location`, `status`, `source_type`) 
