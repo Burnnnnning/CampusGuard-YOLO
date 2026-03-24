@@ -31,7 +31,7 @@
               >
                 <el-option label="全部" :value="null" />
                 <el-option
-                  v-for="type in ANOMALY_TYPE_OPTIONS"
+                  v-for="type in anomalyTypeOptions"
                   :key="type.value"
                   :label="type.label"
                   :value="type.value"
@@ -212,8 +212,8 @@ import {
 } from '@element-plus/icons-vue'
 import AppLayout from '@/components/common/AppLayout.vue'
 import EventList from '@/components/common/EventList.vue'
-import { getEvents, getEvent } from '@/api/event'
-import { getCamera } from '@/api/stream'
+import { getEvents, getEvent, getEventTypes } from '@/api/event'
+import { getCameras } from '@/api/stream'
 import {
   formatDateTime,
   formatConfidence,
@@ -223,12 +223,12 @@ import {
 } from '@/utils/format'
 import {
   CAMERA_CONFIG,
-  ANOMALY_TYPE_OPTIONS,
   PAGINATION_CONFIG,
   getConfidenceColor
 } from '@/constants'
 
 const cameraList = ref([{ id: 1, name: CAMERA_CONFIG.DEFAULT_CAMERA.location || '默认摄像头' }])
+const anomalyTypeOptions = ref([])
 
 // 查询表单
 const queryForm = ref({
@@ -443,20 +443,35 @@ const handleShare = () => {
 
 const loadCameraInfo = async () => {
   try {
-    const response = await getCamera()
-    if (response?.data) {
-      cameraList.value = [{
-        id: response.data.id || 1,
-        name: response.data.location || '默认摄像头'
-      }]
+    const response = await getCameras()
+    if (response?.data && Array.isArray(response.data)) {
+      cameraList.value = response.data.map(camera => ({
+        id: camera.id,
+        name: camera.name || camera.location || `摄像头${camera.id}`
+      }))
     }
   } catch (error) {
     console.warn('获取摄像头信息失败:', error)
   }
 }
 
+const loadEventTypes = async () => {
+  try {
+    const response = await getEventTypes()
+    if (response?.data && Array.isArray(response.data)) {
+      anomalyTypeOptions.value = response.data.map(type => ({
+        label: type,
+        value: type
+      }))
+    }
+  } catch (error) {
+    console.warn('获取事件类型失败:', error)
+  }
+}
+
 onMounted(() => {
   loadCameraInfo()
+  loadEventTypes()
   handleQuery()
 })
 </script>
