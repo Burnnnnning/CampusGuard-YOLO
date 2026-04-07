@@ -24,7 +24,7 @@ CREATE TABLE `events` (
     `status` VARCHAR(20) DEFAULT 'pending' COMMENT '事件状态: pending(待处理) 或 processed(已处理)',
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
-    CONSTRAINT `fk_events_camera` FOREIGN KEY (`camera_id`) REFERENCES `camera` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+    CONSTRAINT `fk_events_camera` FOREIGN KEY (`camera_id`) REFERENCES `camera` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 INSERT INTO `camera` (`name`, `url`, `location`, `status`, `source_type`) 

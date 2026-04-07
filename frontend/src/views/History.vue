@@ -166,21 +166,16 @@
               {{ currentEvent.anomaly_type }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="摄像头">
-            {{ currentEvent.camera_id }} - {{ currentEvent.location || '未知位置' }}
-          </el-descriptions-item>
-          <el-descriptions-item label="发生时间">
-            {{ formatDateTime(currentEvent.created_at) }}
-          </el-descriptions-item>
-          <el-descriptions-item label="置信度" :span="2">
-            <div class="confidence-detail">
-              <el-progress
-                :percentage="getConfidencePercent(currentEvent.confidence)"
-                :color="getConfidenceColorFunc(currentEvent.confidence)"
-                :stroke-width="10"
-              />
-              <span class="confidence-text">{{ formatConfidence(currentEvent.confidence) }}</span>
-            </div>
+          <el-descriptions-item label="摄像头">{{ currentEvent.camera_id }}</el-descriptions-item>
+          <el-descriptions-item label="地点">{{ currentEvent.camera_location || '未知位置' }}</el-descriptions-item>
+          <el-descriptions-item label="发生时间">{{ formatDateTime(currentEvent.created_at) }}</el-descriptions-item>
+          <el-descriptions-item label="置信度">
+            <el-progress
+              :percentage="getConfidencePercent(currentEvent.confidence)"
+              :color="getConfidenceColorFunc(currentEvent.confidence)"
+              :stroke-width="8"
+              style="width: 120px; display: inline-block; vertical-align: middle;"
+            />
           </el-descriptions-item>
           <el-descriptions-item v-if="currentEvent.bbox_count" label="检测框数量">
             {{ currentEvent.bbox_count }}
@@ -190,15 +185,6 @@
           </el-descriptions-item>
         </el-descriptions>
 
-        <!-- 操作按钮 -->
-        <div class="detail-actions">
-          <el-button type="primary" :icon="Download" @click="handleDownloadScreenshot">
-            下载截图
-          </el-button>
-          <el-button :icon="Share" @click="handleShare">
-            分享
-          </el-button>
-        </div>
       </div>
     </el-dialog>
   </AppLayout>
@@ -208,7 +194,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  Document, Search, Refresh, Download, DataLine, User, TrendCharts, Picture, Share
+  Search, Refresh, DataLine, User, TrendCharts, Picture
 } from '@element-plus/icons-vue'
 import AppLayout from '@/components/common/AppLayout.vue'
 import EventList from '@/components/common/EventList.vue'
@@ -383,7 +369,7 @@ const handleExport = () => {
 const handleViewDetail = async (eventId) => {
   try {
     const response = await getEvent(eventId)
-    currentEvent.value = response
+    currentEvent.value = response?.data || response
     detailVisible.value = true
   } catch (error) {
     console.error('获取详情失败:', error)
@@ -419,26 +405,6 @@ const handleSortChange = ({ prop, order }) => {
       return order === 'ascending' ? confA - confB : confB - confA
     })
   }
-}
-
-// 下载截图
-const handleDownloadScreenshot = () => {
-  if (!currentEvent.value?.screenshot_path) {
-    ElMessage.warning('暂无截图')
-    return
-  }
-
-  const link = document.createElement('a')
-  link.href = screenshotUrl.value
-  link.download = `event_${currentEvent.value.id}.jpg`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-}
-
-// 分享
-const handleShare = () => {
-  ElMessage.info('分享功能开发中...')
 }
 
 const loadCameraInfo = async () => {
@@ -577,23 +543,6 @@ onMounted(() => {
 
     .detail-info {
       margin-bottom: 20px;
-    }
-
-    .confidence-detail {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-
-      .confidence-text {
-        font-weight: 600;
-        color: var(--text-primary);
-      }
-    }
-
-    .detail-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
     }
   }
 }

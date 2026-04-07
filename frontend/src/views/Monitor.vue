@@ -76,7 +76,7 @@
 
         <div class="alerts-list">
           <div v-for="alert in filteredAlerts" :key="alert.id" class="alert-item"
-            :class="`alert-${getAlertLevel(alert.anomaly_type)}`">
+            :class="[`alert-${getAlertLevel(alert.anomaly_type)}`, { 'alert-processed': alert.status === 'processed' }]">
             <div class="alert-main">
               <div class="alert-header">
                 <el-tag :type="getAnomalyTypeTagType(alert.anomaly_type)" size="default" effect="dark">
@@ -575,6 +575,11 @@ onUnmounted(() => {
   &.alert-high {
     border-left-color: var(--warning-color);
     background: linear-gradient(90deg, #fff7e6 0%, #fff 100%);
+  }
+
+  &.alert-processed {
+    background: linear-gradient(90deg, #f0f9f0 0%, #fff 100%);
+    border-left-color: #67c23a;
   }
 }
 

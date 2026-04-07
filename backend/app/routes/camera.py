@@ -127,7 +127,7 @@ def update_camera(camera_id):
 @camera_bp.route('/api/cameras/<int:camera_id>', methods=['DELETE'])
 def delete_camera(camera_id):
     """
-    删除摄像头
+    删除摄像头（级联删除关联事件）
 
     Args:
         camera_id: 摄像头ID
@@ -139,6 +139,11 @@ def delete_camera(camera_id):
         camera = Camera.get_camera_by_id(camera_id)
         if not camera:
             return jsonify(make_response_data(message="摄像头不存在", code=404)), 404
+
+        # 先删除关联的事件记录
+        from app.models import Event
+        deleted_events = Event.query.filter_by(camera_id=camera_id).delete()
+        logger.info(f"删除摄像头 {camera_id} 关联的 {deleted_events} 条事件记录")
 
         db.session.delete(camera)
         db.session.commit()
