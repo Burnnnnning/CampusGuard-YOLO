@@ -25,13 +25,13 @@
         </el-table-column>
 
         <el-table-column
-          prop="camera_id"
-          label="摄像头"
-          width="100"
+          prop="camera_name"
+          label="摄像头名称"
+          width="120"
           align="center"
         >
           <template #default="{ row }">
-            <span class="camera-id">摄像头 {{ row.camera_id }}</span>
+            <span class="camera-name">{{ row.camera_name || '摄像头 ' + row.camera_id }}</span>
           </template>
         </el-table-column>
 
@@ -219,7 +219,7 @@ const handleSortChange = ({ prop, order }) => {
     font-size: 13px;
   }
 
-  .camera-id {
+  .camera-name {
     font-weight: 500;
   }
 

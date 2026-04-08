@@ -143,6 +143,9 @@
         <el-form-item label="摄像头名称" prop="name">
           <el-input v-model="newCameraForm.name" placeholder="请输入摄像头名称，如：操场入口" />
         </el-form-item>
+        <el-form-item label="位置" prop="location">
+          <el-input v-model="newCameraForm.location" placeholder="请输入摄像头所在位置，如：教学楼一楼大厅" />
+        </el-form-item>
         <el-form-item label="视频源类型" prop="source_type">
           <el-radio-group v-model="newCameraForm.source_type">
             <el-radio value="file">视频文件</el-radio>
@@ -214,6 +217,7 @@ const isAddingCamera = ref(false)
 const cameraFormRef = ref(null)
 const newCameraForm = ref({
   name: '',
+  location: '',
   url: '',
   source_type: 'file'
 })
@@ -238,6 +242,7 @@ const setStreamRef = (cameraId, el) => {
 const showAddCameraDialog = () => {
   newCameraForm.value = {
     name: '',
+    location: '',
     url: '',
     source_type: 'file'
   }
@@ -351,6 +356,7 @@ const handleAlertConfirm = () => {
 const handleConfigUpdated = (cameraId, config) => {
   const camera = cameras.value.find(c => c.id === cameraId)
   if (camera) {
+    camera.name = config.cameraName
     camera.url = config.source
     camera.location = config.location
     camera.source_type = config.sourceType

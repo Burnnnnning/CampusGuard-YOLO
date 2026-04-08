@@ -87,8 +87,14 @@
       :close-on-click-modal="false"
     >
       <el-form :model="editForm" label-width="100px">
+        <el-form-item label="摄像头ID">
+          <el-input v-model="editForm.cameraId" disabled placeholder="摄像头ID" />
+        </el-form-item>
+        <el-form-item label="摄像头名称">
+          <el-input v-model="editForm.cameraName" placeholder="请输入摄像头名称" />
+        </el-form-item>
         <el-form-item label="位置">
-          <el-input v-model="editForm.location" placeholder="请输入位置" />
+          <el-input v-model="editForm.location" placeholder="请输入摄像头所在位置" />
         </el-form-item>
         <el-form-item label="视频源类型">
           <el-radio-group v-model="editForm.sourceType">
@@ -171,6 +177,8 @@ const isRunning = ref(false)
 const isSaving = ref(false)
 const editDialogVisible = ref(false)
 const editForm = ref({
+  cameraId: '',
+  cameraName: '',
   location: '',
   source: '',
   sourceType: 'file'
@@ -263,6 +271,8 @@ const handleDelete = () => {
 
 const openEditDialog = () => {
   editForm.value = {
+    cameraId: props.cameraId,
+    cameraName: props.cameraName || '',
     location: props.location || '',
     source: props.source || '',
     sourceType: props.sourceType || 'file'
@@ -279,6 +289,7 @@ const saveConfig = async () => {
   isSaving.value = true
   try {
     await updateCamera(props.cameraId, {
+      name: editForm.value.cameraName,
       location: editForm.value.location,
       url: editForm.value.source,
       source_type: editForm.value.sourceType
@@ -286,6 +297,7 @@ const saveConfig = async () => {
 
     editDialogVisible.value = false
     emit('configUpdated', {
+      cameraName: editForm.value.cameraName,
       location: editForm.value.location,
       source: editForm.value.source,
       sourceType: editForm.value.sourceType
