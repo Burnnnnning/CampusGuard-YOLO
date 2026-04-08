@@ -19,6 +19,9 @@ Pillow==10.1.0
 # YOLO 目标检测
 ultralytics==8.1.0
 
+# 机器学习
+scikit-learn==1.7.2          # DBSCAN聚类算法
+
 # 工具库
 gunicorn==21.2.0            # 生产环境 WSGI 服务器
 eventlet==0.33.3            # 异步支持

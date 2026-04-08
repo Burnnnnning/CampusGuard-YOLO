@@ -16,6 +16,7 @@ from app.models import Camera, db
 from app.config import Config
 from app.services.detector_service import detector
 from app.services.event_service import event_service
+from app.services.crowd_service import crowd_service
 
 logger = logging.getLogger(__name__)
 
@@ -311,6 +312,26 @@ class StreamService:
 
                 if camera_id in self.active_streams:
                     self.active_streams[camera_id]['latest_detections'] = detections
+
+                    # 人群聚集检测
+                    crowd_events = crowd_service.detect_crowd_from_detections(
+                        camera_id, detections, frame.shape
+                    )
+
+                    # 处理人群聚集事件
+                    for crowd_event in crowd_events:
+                        # 使用聚集签名区分不同位置的聚集
+                        event_key = f"{camera_id}_人群聚集_{crowd_event.get('signature', 'default')}"
+                        last_time = self.last_event_time.get(event_key, 0)
+
+                        if current_time - last_time >= self.event_cooldown:
+                            self.last_event_time[event_key] = current_time
+                            self.event_queue.put({
+                                'camera_id': camera_id,
+                                'frame': frame.copy(),
+                                'detection': crowd_event,
+                                'location': location
+                            })
 
                     for detection in detections:
                         if detection['is_anomaly']:

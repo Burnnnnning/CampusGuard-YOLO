@@ -60,3 +60,10 @@ class Config:
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*')
     JSON_AS_ASCII = False
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
+
+    # 人群聚集检测配置
+    CROWD_DETECTION_ENABLED = True
+    CROWD_EPS = 80  # DBSCAN邻域半径（像素）
+    CROWD_MIN_SAMPLES = 3  # 最少聚集人数
+    CROWD_DURATION_THRESHOLD = 3.0  # 持续时间阈值（秒）
+    CROWD_COOLDOWN = 5.0  # 报警冷却时间（秒）

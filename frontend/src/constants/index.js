@@ -24,6 +24,13 @@ export const ANOMALY_TYPES = {
     tagType: 'danger',
     level: 'critical',
     levelText: '严重告警'
+  },
+  crowd: {
+    value: '人群聚集',
+    label: '人群聚集',
+    tagType: 'warning',
+    level: 'high',
+    levelText: '重要告警'
   }
 }
 

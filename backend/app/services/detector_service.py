@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 import os
 
 from app.config import Config
+from app.services.crowd_service import crowd_service
 
 logger = logging.getLogger(__name__)
 
@@ -248,7 +249,17 @@ class DetectorService:
         """
         if len(detections) == 0:
             return frame
-        
+
+        # 检查是否有人群聚集事件
+        has_crowd_event = any(d.get('class_name') == 'crowd_gathering' for d in detections)
+
+        # 获取聚类可视化数据
+        positions, cluster_bboxes, labels = [], [], []
+        if has_crowd_event and Config.CROWD_DETECTION_ENABLED:
+            positions, cluster_bboxes, labels = crowd_service.get_cluster_visualization_data(
+                [d for d in detections if d.get('class_name') != 'crowd_gathering']
+            )
+
         if self.font is None:
             annotated_frame = frame.copy()
             for detection in detections:
@@ -262,40 +273,76 @@ class DetectorService:
                 cv2.putText(annotated_frame, label, (bbox[0], bbox[1] - 10),
                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
             return annotated_frame
-        
+
         annotated_frame = frame.copy()
-        
+
+        # 绘制聚类连接线（人群聚集可视化）
+        if positions and len(positions) > 1:
+            # 按标签分组
+            clusters = {}
+            for i, label in enumerate(labels):
+                if label not in clusters:
+                    clusters[label] = []
+                clusters[label].append(positions[i])
+
+            # 绘制每个聚类的连接线
+            for label, cluster_positions in clusters.items():
+                if len(cluster_positions) > 1:
+                    # 绘制连接线
+                    for i in range(len(cluster_positions)):
+                        for j in range(i + 1, len(cluster_positions)):
+                            cv2.line(annotated_frame,
+                                    cluster_positions[i],
+                                    cluster_positions[j],
+                                    (0, 165, 255), 2)  # 橙色连接线
+
+                    # 绘制聚类中心
+                    center_x = int(np.mean([p[0] for p in cluster_positions]))
+                    center_y = int(np.mean([p[1] for p in cluster_positions]))
+                    cv2.circle(annotated_frame, (center_x, center_y), 8, (0, 165, 255), -1)
+
         for detection in detections:
             bbox = detection['bbox']
             class_name_cn = detection['class_name_cn']
             confidence = detection['confidence']
             is_anomaly = detection['is_anomaly']
-            
-            color = (0, 0, 255) if is_anomaly else (0, 255, 0)
-            
+
+            # 人群聚集使用橙色，摔倒使用红色，正常使用绿色
+            if detection.get('class_name') == 'crowd_gathering':
+                color = (0, 165, 255)  # 橙色 (BGR)
+            elif is_anomaly:
+                color = (0, 0, 255)  # 红色
+            else:
+                color = (0, 255, 0)  # 绿色
+
             cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
-        
+
         pil_image = Image.fromarray(cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB))
         draw = ImageDraw.Draw(pil_image)
-        
+
         for detection in detections:
             bbox = detection['bbox']
             class_name_cn = detection['class_name_cn']
             confidence = detection['confidence']
             is_anomaly = detection['is_anomaly']
-            
-            if is_anomaly:
+
+            # 人群聚集使用橙色
+            if detection.get('class_name') == 'crowd_gathering':
+                color_rgb = (255, 165, 0)  # 橙色 (RGB)
+                crowd_count = detection.get('crowd_count', 0)
+                label = f"{class_name_cn}: {crowd_count}人"
+            elif is_anomaly:
                 color_rgb = (255, 0, 0)
+                label = f"{class_name_cn}: {confidence:.2f}"
             else:
                 color_rgb = (0, 255, 0)
-            
-            label = f"{class_name_cn}: {confidence:.2f}"
-            
+                label = f"{class_name_cn}: {confidence:.2f}"
+
             text_position = (bbox[0], max(0, bbox[1] - 25))
             draw.text(text_position, label, font=self.font, fill=color_rgb)
-        
+
         annotated_frame = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
-        
+
         return annotated_frame
 
     def set_confidence_threshold(self, threshold: float):
