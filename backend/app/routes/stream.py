@@ -163,8 +163,10 @@ def get_stream_feed():
 
     def generate_frames():
         last_frame_time = 0
-        target_fps = 25
+        target_fps = 30  # 提高目标帧率
         frame_interval = 1.0 / target_fps
+        frame_count = 0
+        start_time = time.time()
         
         while True:
             try:
@@ -179,17 +181,26 @@ def get_stream_feed():
                     detections = stream_service.get_latest_detections(camera_id)
                     annotated_frame = detector.draw_detections(frame, detections)
                     
-                    encode_params = [cv2.IMWRITE_JPEG_QUALITY, 80]
+                    # 优化JPEG编码参数
+                    encode_params = [cv2.IMWRITE_JPEG_QUALITY, 70]  # 降低质量以提升编码速度
                     ret, buffer = cv2.imencode('.jpg', annotated_frame, encode_params)
                     if ret:
                         last_frame_time = time.time()
+                        frame_count += 1
+                        
+                        # 每5秒记录一次编码性能
+                        if frame_count % 150 == 0:
+                            elapsed_total = time.time() - start_time
+                            avg_fps = frame_count / elapsed_total
+                            logger.info(f"摄像头 {camera_id} MJPEG编码帧率: {avg_fps:.1f} FPS, 质量: 70%")
+                        
                         yield (b'--frame\r\n'
                                b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
                 else:
-                    time.sleep(0.05)
+                    time.sleep(0.01)  # 减少等待时间
             except Exception as e:
                 logger.error(f"生成视频帧失败: {e}")
-                time.sleep(0.1)
+                time.sleep(0.05)
 
     try:
         status = stream_service.get_stream_status(camera_id)

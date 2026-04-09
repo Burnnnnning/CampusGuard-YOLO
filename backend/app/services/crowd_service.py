@@ -90,6 +90,9 @@ class CrowdTracker:
             if camera_id not in self.crowd_states:
                 self.crowd_states[camera_id] = {}
 
+            # 获取该摄像头的状态字典
+            state = self.crowd_states[camera_id]
+            
             # 当前帧检测到的聚类签名
             current_signatures = set()
 
@@ -99,8 +102,6 @@ class CrowdTracker:
 
                 signature = self._generate_cluster_signature(cluster['positions'])
                 current_signatures.add(signature)
-
-                state = self.crowd_states[camera_id]
 
                 if signature in state:
                     # 已存在的聚集，更新计数

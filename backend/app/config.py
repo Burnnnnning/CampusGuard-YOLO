@@ -67,3 +67,6 @@ class Config:
     CROWD_MIN_SAMPLES = 3  # 最少聚集人数
     CROWD_DURATION_THRESHOLD = 3.0  # 持续时间阈值（秒）
     CROWD_COOLDOWN = 5.0  # 报警冷却时间（秒）
+
+    # 视频流性能优化配置
+    VIDEO_RESOLUTION_SCALE = 0.7  # 分辨率缩放因子 (0.7=70%, 1.0=原尺寸)

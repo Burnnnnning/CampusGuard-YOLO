@@ -64,7 +64,7 @@ class StreamService:
         self.event_worker_thread.start()
         self.last_event_time = {}
         self.event_cooldown = 3.0
-        self.detection_interval = 3
+        self.detection_interval = 3  # 每3帧检测一次，平衡性能和检测频率
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None, camera_id: int = None) -> bool:
         """
@@ -106,7 +106,7 @@ class StreamService:
         stop_event = threading.Event()
         self.stop_events[camera_id] = stop_event
 
-        frame_queue = queue.Queue(maxsize=2)
+        frame_queue = queue.Queue(maxsize=5)  # 增加队列大小，减少丢帧
         self.frame_queues[camera_id] = frame_queue
 
         thread = threading.Thread(
@@ -205,8 +205,49 @@ class StreamService:
             location: 位置描述
             is_video_file: 是否为视频文件
         """
-        cap = cv2.VideoCapture(rtsp_url)
-
+        # 尝试使用硬件加速后端
+        backends = [
+            (cv2.CAP_FFMPEG, 'FFMPEG'),
+            (cv2.CAP_MSMF, 'MSMF'),  # Windows Media Foundation
+            (cv2.CAP_ANY, 'DEFAULT')
+        ]
+        
+        cap = None
+        used_backend = 'UNKNOWN'
+        for backend_id, backend_name in backends:
+            try:
+                cap = cv2.VideoCapture(rtsp_url, backend_id)
+                if cap.isOpened():
+                    used_backend = backend_name
+                    logger.info(f"摄像头 {camera_id} 使用视频后端: {backend_name}")
+                    break
+                else:
+                    cap.release()
+            except Exception as e:
+                logger.debug(f"后端 {backend_name} 初始化失败: {e}")
+                continue
+        
+        if cap is None or not cap.isOpened():
+            logger.error(f"无法打开视频流: {rtsp_url}")
+            return
+        
+        # 视频流性能诊断 - 获取原始属性
+        original_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        original_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        original_fps = cap.get(cv2.CAP_PROP_FPS)
+        fourcc = int(cap.get(cv2.CAP_PROP_FOURCC))
+        codec = "".join([chr((fourcc >> 8 * i) & 0xFF) for i in range(4)])
+        logger.info(f"摄像头 {camera_id} 视频源属性: {original_width}x{original_height} @ {original_fps:.1f} FPS, 编码: {codec}")
+        
+        # OpenCV性能优化配置
+        resolution_scale = Config.VIDEO_RESOLUTION_SCALE  # 分辨率缩放因子
+        if resolution_scale < 1.0 and original_width > 640:
+            target_width = int(original_width * resolution_scale)
+            target_height = int(original_height * resolution_scale)
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, target_width)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, target_height)
+            logger.info(f"摄像头 {camera_id} 分辨率优化: {original_width}x{original_height} -> {target_width}x{target_height}")
+        
         if not is_video_file:
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
             cap.set(cv2.CAP_PROP_FPS, Config.STREAM_FRAME_RATE)
@@ -257,8 +298,12 @@ class StreamService:
                 current_time = time.time()
                 elapsed = current_time - fps_start_time
                 if elapsed >= 1.0:
+                    current_fps = int(fps_frame_count / elapsed)
                     if camera_id in self.active_streams:
-                        self.active_streams[camera_id]['fps'] = int(fps_frame_count / elapsed)
+                        self.active_streams[camera_id]['fps'] = current_fps
+                    # 每5秒记录一次解码性能
+                    if int(current_time) % 5 == 0:
+                        logger.info(f"摄像头 {camera_id} 解码帧率: {current_fps} FPS, 累计帧数: {self.active_streams[camera_id]['frame_count']}")
                     fps_frame_count = 0
                     fps_start_time = current_time
 
@@ -290,6 +335,10 @@ class StreamService:
             try:
                 if camera_id not in self.frame_queues:
                     break
+                # 每20帧记录一次队列状态
+                if frame_count % 20 == 0:
+                    queue_size = self.frame_queues[camera_id].qsize()
+                    logger.debug(f"摄像头 {camera_id} 帧队列大小: {queue_size}/5, 帧计数: {frame_count}")
                 frame = self.frame_queues[camera_id].get(timeout=0.1)
             except queue.Empty:
                 continue

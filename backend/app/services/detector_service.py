@@ -12,6 +12,7 @@ import torch
 import torch.serialization
 from PIL import Image, ImageDraw, ImageFont
 import os
+import time
 
 from app.config import Config
 from app.services.crowd_service import crowd_service
@@ -125,6 +126,8 @@ class DetectorService:
             return []
 
         try:
+            logger.debug(f"检测设备: {self.device}, GPU加速: {self.use_gpu}, 帧形状: {frame.shape}")
+            start_time = time.time()
             results = self.model.predict(
                 frame,
                 conf=self.confidence_threshold,
@@ -134,6 +137,8 @@ class DetectorService:
                 augment=False,
                 max_det=10
             )
+            inference_time = time.time() - start_time
+            logger.debug(f"YOLO推理时间: {inference_time:.3f}秒, 检测到 {len(results[0].boxes) if results and results[0].boxes else 0} 个对象")
 
             detections = []
             for result in results:
@@ -276,7 +281,7 @@ class DetectorService:
 
         annotated_frame = frame.copy()
 
-        # 绘制聚类连接线（人群聚集可视化）
+        # 绘制聚类中心点（人群聚集可视化）
         if positions and len(positions) > 1:
             # 按标签分组
             clusters = {}
@@ -285,17 +290,9 @@ class DetectorService:
                     clusters[label] = []
                 clusters[label].append(positions[i])
 
-            # 绘制每个聚类的连接线
+            # 绘制每个聚类的中心点
             for label, cluster_positions in clusters.items():
                 if len(cluster_positions) > 1:
-                    # 绘制连接线
-                    for i in range(len(cluster_positions)):
-                        for j in range(i + 1, len(cluster_positions)):
-                            cv2.line(annotated_frame,
-                                    cluster_positions[i],
-                                    cluster_positions[j],
-                                    (0, 165, 255), 2)  # 橙色连接线
-
                     # 绘制聚类中心
                     center_x = int(np.mean([p[0] for p in cluster_positions]))
                     center_y = int(np.mean([p[1] for p in cluster_positions]))
