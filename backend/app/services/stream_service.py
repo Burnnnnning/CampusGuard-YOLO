@@ -347,8 +347,9 @@ class StreamService:
                 frame_count += 1
                 if frame_count % self.detection_interval != 0:
                     continue
-                
-                detections = detector.detect(frame)
+
+                # 使用带跟踪功能的检测
+                detections = detector.detect_with_tracking(frame, camera_id)
                 
                 detection_count += 1
                 current_time = time.time()

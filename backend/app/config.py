@@ -34,6 +34,8 @@ class Config:
 
     MODEL_PATH = os.path.join(basedir, '..', 'models', 'best.pt')
     CONFIDENCE_THRESHOLD = 0.5
+    CROWD_CONFIDENCE_THRESHOLD = 0.6
+    FALL_DOWN_CONFIDENCE_THRESHOLD = 0.65
 
     USE_GPU = torch.cuda.is_available()
     DEVICE = 'cuda:0' if USE_GPU else 'cpu'
@@ -64,9 +66,9 @@ class Config:
     # 人群聚集检测配置
     CROWD_DETECTION_ENABLED = True
     CROWD_EPS = 80  # DBSCAN邻域半径（像素）
-    CROWD_MIN_SAMPLES = 3  # 最少聚集人数
+    CROWD_MIN_SAMPLES = 5  # 最少聚集人数
     CROWD_DURATION_THRESHOLD = 3.0  # 持续时间阈值（秒）
     CROWD_COOLDOWN = 5.0  # 报警冷却时间（秒）
 
     # 视频流性能优化配置
-    VIDEO_RESOLUTION_SCALE = 0.7  # 分辨率缩放因子 (0.7=70%, 1.0=原尺寸)
+    VIDEO_RESOLUTION_SCALE = 1.0  # 分辨率缩放因子 (0.7=70%, 1.0=原尺寸)

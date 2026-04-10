@@ -21,6 +21,7 @@ ultralytics==8.1.0
 
 # 机器学习
 scikit-learn==1.7.2          # DBSCAN聚类算法
+scipy==1.11.4                # 科学计算
 
 # 工具库
 gunicorn==21.2.0            # 生产环境 WSGI 服务器

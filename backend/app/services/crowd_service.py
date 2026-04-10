@@ -48,6 +48,7 @@ class CrowdTracker:
         # 结构: {camera_id: {cluster_signature: {'start_time': float, 'count': int}}}
         self.crowd_states: Dict[int, Dict[str, dict]] = {}
         self.lock = threading.Lock()
+        self.bbox_smoothing_factor = 0.3  # 边界框平滑系数，越小越平滑
 
     def _generate_cluster_signature(self, positions: List[Tuple[int, int]]) -> str:
         """
@@ -66,7 +67,7 @@ class CrowdTracker:
         positions_array = np.array(positions)
         center = np.mean(positions_array, axis=0)
         # 使用网格化的中心坐标作为签名，允许小范围移动
-        grid_size = 50  # 50像素网格
+        grid_size = 100  # 100像素网格，减少因人员移动导致的签名变化
         grid_center = (int(center[0] // grid_size), int(center[1] // grid_size))
         return f"{grid_center[0]}_{grid_center[1]}"
 
@@ -107,7 +108,14 @@ class CrowdTracker:
                     # 已存在的聚集，更新计数
                     state[signature]['count'] = cluster['count']
                     state[signature]['last_update'] = current_time
-                    state[signature]['bbox'] = cluster['bbox']
+                    # 平滑更新边界框
+                    old_bbox = state[signature]['bbox']
+                    new_bbox = cluster['bbox']
+                    smoothed_bbox = [
+                        int(old_bbox[i] * (1 - self.bbox_smoothing_factor) + new_bbox[i] * self.bbox_smoothing_factor)
+                        for i in range(4)
+                    ]
+                    state[signature]['bbox'] = smoothed_bbox
 
                     # 检查持续时长
                     duration = current_time - state[signature]['start_time']
@@ -116,7 +124,7 @@ class CrowdTracker:
                         alerts.append({
                             'count': cluster['count'],
                             'duration': duration,
-                            'bbox': cluster['bbox'],
+                            'bbox': state[signature]['bbox'],
                             'positions': cluster['positions'],
                             'signature': signature
                         })
@@ -295,7 +303,7 @@ class CrowdDetectionService:
                     'bbox': alert['bbox'],
                     'class_name': 'crowd_gathering',
                     'class_name_cn': '人群聚集',
-                    'confidence': min(1.0, alert['count'] / 10.0),  # 人数越多置信度越高
+                    'confidence': min(1.0, alert['count'] / 10.0),
                     'is_anomaly': True,
                     'crowd_count': alert['count'],
                     'duration': alert['duration'],

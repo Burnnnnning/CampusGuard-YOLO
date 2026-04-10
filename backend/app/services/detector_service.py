@@ -39,6 +39,8 @@ class DetectorService:
         if not hasattr(self, 'model'):
             self.model = None
             self.confidence_threshold = Config.CONFIDENCE_THRESHOLD
+            self.crowd_confidence_threshold = Config.CROWD_CONFIDENCE_THRESHOLD
+            self.fall_down_confidence_threshold = Config.FALL_DOWN_CONFIDENCE_THRESHOLD
             self.anomaly_classes = Config.ANOMALY_CLASSES
             self.model_classes = Config.MODEL_CLASSES
             self.device = Config.DEVICE
@@ -134,8 +136,9 @@ class DetectorService:
                 device=self.device,
                 verbose=False,
                 half=self.use_gpu,
-                augment=False,
-                max_det=10
+                augment=True,       # 开启TTA测试时增强，提升小目标检测
+                max_det=100,        # 提高最大检测数量
+                iou=0.5,            # NMS阈值
             )
             inference_time = time.time() - start_time
             logger.debug(f"YOLO推理时间: {inference_time:.3f}秒, 检测到 {len(results[0].boxes) if results and results[0].boxes else 0} 个对象")
@@ -147,6 +150,14 @@ class DetectorService:
                     class_idx = int(box.cls[0])
                     class_name = result.names[class_idx]
                     confidence = float(box.conf[0])
+
+                    if class_name == 'fall down':
+                        confidence_threshold = self.fall_down_confidence_threshold
+                    else:
+                        confidence_threshold = self.confidence_threshold
+
+                    if confidence < confidence_threshold:
+                        continue
 
                     is_anomaly = class_name in self.anomaly_classes
 
@@ -163,6 +174,28 @@ class DetectorService:
         except Exception as e:
             logger.error(f"检测过程中出错: {e}")
             return []
+
+    def detect_with_tracking(
+        self,
+        frame: np.ndarray,
+        camera_id: int = 0
+    ) -> List[Dict]:
+        """
+        对单帧图像进行检测
+
+        Args:
+            frame: 输入图像帧
+            camera_id: 摄像头ID，用于区分不同视频流
+
+        Returns:
+            检测结果列表
+        """
+        detections = self.detect(frame)
+
+        for obj in detections:
+            obj['class_name_cn'] = self.model_classes.get(obj['class_name'], obj['class_name'])
+
+        return detections
 
     def detect_stream(self, rtsp_url: str, callback_func, stop_event: threading.Event):
         """
@@ -322,6 +355,7 @@ class DetectorService:
             class_name_cn = detection['class_name_cn']
             confidence = detection['confidence']
             is_anomaly = detection['is_anomaly']
+            track_id = detection.get('track_id')
 
             # 人群聚集使用橙色
             if detection.get('class_name') == 'crowd_gathering':
@@ -330,10 +364,10 @@ class DetectorService:
                 label = f"{class_name_cn}: {crowd_count}人"
             elif is_anomaly:
                 color_rgb = (255, 0, 0)
-                label = f"{class_name_cn}: {confidence:.2f}"
+                label = f"[{track_id}] {class_name_cn}: {confidence:.2f}" if track_id is not None else f"{class_name_cn}: {confidence:.2f}"
             else:
                 color_rgb = (0, 255, 0)
-                label = f"{class_name_cn}: {confidence:.2f}"
+                label = f"[{track_id}] {class_name_cn}: {confidence:.2f}" if track_id is not None else f"{class_name_cn}: {confidence:.2f}"
 
             text_position = (bbox[0], max(0, bbox[1] - 25))
             draw.text(text_position, label, font=self.font, fill=color_rgb)
