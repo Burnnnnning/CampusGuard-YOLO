@@ -48,7 +48,8 @@ class CrowdTracker:
         # 结构: {camera_id: {cluster_signature: {'start_time': float, 'count': int}}}
         self.crowd_states: Dict[int, Dict[str, dict]] = {}
         self.lock = threading.Lock()
-        self.bbox_smoothing_factor = 0.3  # 边界框平滑系数，越小越平滑
+        self.bbox_smoothing_factor = 0.4  # 边界框平滑系数，增大以更快响应人群变化
+        self.expired_threshold = 3.0  # 聚集状态过期时间（秒）
 
     def _generate_cluster_signature(self, positions: List[Tuple[int, int]]) -> str:
         """
@@ -66,8 +67,8 @@ class CrowdTracker:
         # 计算聚类中心
         positions_array = np.array(positions)
         center = np.mean(positions_array, axis=0)
-        # 使用网格化的中心坐标作为签名，允许小范围移动
-        grid_size = 100  # 100像素网格，减少因人员移动导致的签名变化
+        # 使用网格化中心坐标作为签名，允许小范围移动但避免过大导致误合并
+        grid_size = 100
         grid_center = (int(center[0] // grid_size), int(center[1] // grid_size))
         return f"{grid_center[0]}_{grid_center[1]}"
 
@@ -242,13 +243,16 @@ class CrowdDetectionService:
 
             # 基于人员检测框的平均高度动态计算Y轴偏移
             avg_height = np.mean([bbox[3] - bbox[1] for bbox in cluster_bboxes])
-            y_padding = int(avg_height * 0.3)  # 使用平均高度的30%作为上边距
+            y_padding = int(avg_height * 0.4)  # 增大上边距至平均高度的40%，更好覆盖重叠人群
+
+            # 使用更大的水平边距以覆盖相互遮挡的人群
+            x_margin = 25
 
             cluster_bbox = [
-                min(all_x) - 20,
+                min(all_x) - x_margin,
                 min(all_y) - y_padding,
-                max(all_x) + 20,
-                max(all_y) + 10  # 底部保持较小边距（脚部位置）
+                max(all_x) + x_margin,
+                max(all_y) + 15  # 底部稍大边距
             ]
 
             clusters.append({
@@ -338,6 +342,35 @@ class CrowdDetectionService:
             all_labels.extend([cluster['label']] * len(cluster['positions']))
 
         return all_positions, all_bboxes, all_labels
+
+    def get_active_crowds(self, camera_id: int) -> List[Dict]:
+        """
+        获取当前活跃的人群聚集（已报警且未解除）
+
+        Args:
+            camera_id: 摄像头ID
+
+        Returns:
+            活跃人群聚集列表，每个元素包含 bbox, count, positions, signature
+        """
+        with self.tracker.lock:
+            if camera_id not in self.tracker.crowd_states:
+                return []
+
+            active_crowds = []
+            current_time = time.time()
+
+            for signature, state in self.tracker.crowd_states[camera_id].items():
+                if state.get('alerted', False) and state.get('count', 0) >= Config.CROWD_MIN_SAMPLES:
+                    if current_time - state['last_update'] <= 3.0:
+                        active_crowds.append({
+                            'bbox': state['bbox'],
+                            'count': state['count'],
+                            'positions': state['positions'],
+                            'signature': signature
+                        })
+
+            return active_crowds
 
     def update_params(self, eps: float = None, min_samples: int = None, duration_threshold: float = None):
         """

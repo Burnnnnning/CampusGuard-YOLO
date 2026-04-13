@@ -274,19 +274,61 @@ class DetectorService:
         finally:
             cap.release()
 
-    def draw_detections(self, frame: np.ndarray, detections: List[Dict]) -> np.ndarray:
+    def draw_detections(self, frame: np.ndarray, detections: List[Dict], camera_id: int = None) -> np.ndarray:
         """
         在图像上绘制检测结果
 
         Args:
             frame: 原始图像
             detections: 检测结果列表
+            camera_id: 摄像头ID，用于绘制活跃人群聚集的红框
 
         Returns:
             绘制了检测框的图像
         """
+        annotated_frame = frame.copy()
+        active_crowds = []
+        merged_crowds = []
+
+        # 获取当前活跃的人群聚集
+        if camera_id is not None and Config.CROWD_DETECTION_ENABLED:
+            active_crowds = crowd_service.get_active_crowds(camera_id)
+            if active_crowds:
+                merged_crowds = self._merge_crowds_by_location(active_crowds)
+
+        if len(detections) == 0 and not merged_crowds:
+            return annotated_frame
+
+        # 过滤掉 crowd_gathering 检测，避免与活跃人群框重复
+        if merged_crowds:
+            detections = [d for d in detections if d.get('class_name') != 'crowd_gathering']
+
+        # 绘制活跃人群红色矩形框
+        if merged_crowds:
+            for crowd in merged_crowds:
+                bbox = crowd['bbox']
+                cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (0, 0, 255), 3)
+
+        # 如果没有其他检测，只有活跃人群，直接返回
         if len(detections) == 0:
-            return frame
+            if merged_crowds and self.font is not None:
+                pil_image = Image.fromarray(cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB))
+                draw = ImageDraw.Draw(pil_image)
+                for crowd in merged_crowds:
+                    bbox = crowd['bbox']
+                    count = crowd['count']
+                    label = f"人群聚集: {count}人"
+                    text_position = (bbox[0], max(0, bbox[1] - 25))
+                    draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
+                annotated_frame = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
+            elif merged_crowds:
+                for crowd in merged_crowds:
+                    bbox = crowd['bbox']
+                    count = crowd['count']
+                    label = f"Crowd: {count}"
+                    cv2.putText(annotated_frame, label, (bbox[0], max(0, bbox[1] - 10)),
+                               cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+            return annotated_frame
 
         # 检查是否有人群聚集事件
         has_crowd_event = any(d.get('class_name') == 'crowd_gathering' for d in detections)
@@ -298,83 +340,264 @@ class DetectorService:
                 [d for d in detections if d.get('class_name') != 'crowd_gathering']
             )
 
-        if self.font is None:
-            annotated_frame = frame.copy()
-            for detection in detections:
-                bbox = detection['bbox']
-                class_name_cn = detection['class_name_cn']
-                confidence = detection['confidence']
-                is_anomaly = detection['is_anomaly']
-                color = (0, 0, 255) if is_anomaly else (0, 255, 0)
-                cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
-                label = f"{class_name_cn}: {confidence:.2f}"
-                cv2.putText(annotated_frame, label, (bbox[0], bbox[1] - 10),
-                           cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
-            return annotated_frame
-
-        annotated_frame = frame.copy()
-
         # 绘制聚类中心点（人群聚集可视化）
         if positions and len(positions) > 1:
-            # 按标签分组
             clusters = {}
             for i, label in enumerate(labels):
                 if label not in clusters:
                     clusters[label] = []
                 clusters[label].append(positions[i])
 
-            # 绘制每个聚类的中心点
             for label, cluster_positions in clusters.items():
                 if len(cluster_positions) > 1:
-                    # 绘制聚类中心
                     center_x = int(np.mean([p[0] for p in cluster_positions]))
                     center_y = int(np.mean([p[1] for p in cluster_positions]))
                     cv2.circle(annotated_frame, (center_x, center_y), 8, (0, 165, 255), -1)
 
+        # 绘制其他检测框（摔倒、站立等）
         for detection in detections:
             bbox = detection['bbox']
-            class_name_cn = detection['class_name_cn']
-            confidence = detection['confidence']
             is_anomaly = detection['is_anomaly']
-
-            # 人群聚集使用橙色，摔倒使用红色，正常使用绿色
-            if detection.get('class_name') == 'crowd_gathering':
-                color = (0, 165, 255)  # 橙色 (BGR)
-            elif is_anomaly:
-                color = (0, 0, 255)  # 红色
+            if is_anomaly:
+                cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (0, 0, 255), 2)
             else:
-                color = (0, 255, 0)  # 绿色
+                cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (0, 255, 0), 2)
 
-            cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), color, 2)
-
+        # 使用 PIL 统一绘制所有文字标签
         pil_image = Image.fromarray(cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB))
         draw = ImageDraw.Draw(pil_image)
 
-        for detection in detections:
-            bbox = detection['bbox']
-            class_name_cn = detection['class_name_cn']
-            confidence = detection['confidence']
-            is_anomaly = detection['is_anomaly']
-            track_id = detection.get('track_id')
+        # 绘制活跃人群标签
+        if merged_crowds and self.font is not None:
+            for crowd in merged_crowds:
+                bbox = crowd['bbox']
+                count = crowd['count']
+                label = f"人群聚集: {count}人"
+                text_position = (bbox[0], max(0, bbox[1] - 25))
+                draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
 
-            # 人群聚集使用橙色
-            if detection.get('class_name') == 'crowd_gathering':
-                color_rgb = (255, 165, 0)  # 橙色 (RGB)
-                crowd_count = detection.get('crowd_count', 0)
-                label = f"{class_name_cn}: {crowd_count}人"
-            elif is_anomaly:
-                color_rgb = (255, 0, 0)
-                label = f"[{track_id}] {class_name_cn}: {confidence:.2f}" if track_id is not None else f"{class_name_cn}: {confidence:.2f}"
-            else:
-                color_rgb = (0, 255, 0)
-                label = f"[{track_id}] {class_name_cn}: {confidence:.2f}" if track_id is not None else f"{class_name_cn}: {confidence:.2f}"
+        # 绘制其他检测标签
+        if self.font is not None:
+            for detection in detections:
+                bbox = detection['bbox']
+                class_name_cn = detection['class_name_cn']
+                confidence = detection['confidence']
+                is_anomaly = detection['is_anomaly']
+                track_id = detection.get('track_id')
 
-            text_position = (bbox[0], max(0, bbox[1] - 25))
-            draw.text(text_position, label, font=self.font, fill=color_rgb)
+                if is_anomaly:
+                    color_rgb = (255, 0, 0)
+                    label = f"[{track_id}] {class_name_cn}: {confidence:.2f}" if track_id is not None else f"{class_name_cn}: {confidence:.2f}"
+                else:
+                    color_rgb = (0, 255, 0)
+                    label = f"[{track_id}] {class_name_cn}: {confidence:.2f}" if track_id is not None else f"{class_name_cn}: {confidence:.2f}"
+
+                text_position = (bbox[0], max(0, bbox[1] - 25))
+                draw.text(text_position, label, font=self.font, fill=color_rgb)
 
         annotated_frame = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
 
         return annotated_frame
+
+    def _merge_crowds_by_location(self, crowds: List[Dict]) -> List[Dict]:
+        """
+        基于位置和签名合并人群聚集，确保每个物理群体只显示一个框
+
+        Args:
+            crowds: 人群聚集列表
+
+        Returns:
+            合并后的人群列表
+        """
+        if not crowds:
+            return []
+        if len(crowds) == 1:
+            return crowds
+
+        # 按签名分组（同一签名代表同一物理群体）
+        signature_groups = {}
+        for crowd in crowds:
+            sig = crowd.get('signature', '')
+            if sig not in signature_groups:
+                signature_groups[sig] = []
+            signature_groups[sig].append(crowd)
+
+        # 合并同一签名内的所有条目
+        merged = []
+        for sig, group in signature_groups.items():
+            if len(group) == 1:
+                merged.append(group[0])
+            else:
+                # 多个条目属于同一群体，合并它们的包围框
+                x1 = min(c['bbox'][0] for c in group)
+                y1 = min(c['bbox'][1] for c in group)
+                x2 = max(c['bbox'][2] for c in group)
+                y2 = max(c['bbox'][3] for c in group)
+                all_positions = []
+                total_count = 0
+                for c in group:
+                    all_positions.extend(c.get('positions', []))
+                    total_count += c.get('count', 0)
+
+                merged.append({
+                    'bbox': [x1, y1, x2, y2],
+                    'count': total_count,
+                    'positions': all_positions,
+                    'signature': sig
+                })
+
+        # 检查合并后的框是否有重叠，进一步合并
+        final_merged = self._merge_overlapping_by_iou(merged)
+
+        return final_merged
+
+    def _merge_overlapping_by_iou(self, crowds: List[Dict], iou_threshold: float = 0.3) -> List[Dict]:
+        """
+        使用IoU合并仍有重叠的检测框
+
+        Args:
+            crowds: 人群聚集列表
+            iou_threshold: IoU阈值
+
+        Returns:
+            合并后的人群列表
+        """
+        if len(crowds) <= 1:
+            return crowds
+
+        merged = []
+        used = set()
+
+        for i in range(len(crowds)):
+            if i in used:
+                continue
+
+            crowd_i = crowds[i]
+            x1_combined = crowd_i['bbox'][0]
+            y1_combined = crowd_i['bbox'][1]
+            x2_combined = crowd_i['bbox'][2]
+            y2_combined = crowd_i['bbox'][3]
+            all_positions = list(crowd_i.get('positions', []))
+            total_count = crowd_i.get('count', 0)
+            sig = crowd_i.get('signature', '')
+
+            for j in range(i + 1, len(crowds)):
+                if j in used:
+                    continue
+
+                crowd_j = crowds[j]
+                iou = self._calculate_iou(crowd_i['bbox'], crowd_j['bbox'])
+
+                if iou > iou_threshold:
+                    used.add(j)
+                    x1_combined = min(x1_combined, crowd_j['bbox'][0])
+                    y1_combined = min(y1_combined, crowd_j['bbox'][1])
+                    x2_combined = max(x2_combined, crowd_j['bbox'][2])
+                    y2_combined = max(y2_combined, crowd_j['bbox'][3])
+                    all_positions.extend(crowd_j.get('positions', []))
+                    total_count += crowd_j.get('count', 0)
+
+            used.add(i)
+            merged.append({
+                'bbox': [x1_combined, y1_combined, x2_combined, y2_combined],
+                'count': total_count,
+                'positions': all_positions,
+                'signature': sig
+            })
+
+        return merged
+
+    def _merge_overlapping_boxes(self, crowds: List[Dict], iou_threshold: float = 0.5) -> List[Dict]:
+        """
+        合并重叠的检测框，使用并集包围框合并高度重叠的框
+
+        Args:
+            crowds: 人群聚集列表，每个包含 bbox 和 count
+            iou_threshold: IoU阈值，超过此值认为两个框属于同一群体
+
+        Returns:
+            合并后的人群列表
+        """
+        if len(crowds) <= 1:
+            return crowds
+
+        merged = []
+        used = set()
+
+        for i, crowd_i in enumerate(crowds):
+            if i in used:
+                continue
+
+            bbox_i = crowd_i['bbox']
+            positions_i = crowd_i['positions']
+            count_i = crowd_i['count']
+            signature_i = crowd_i.get('signature', '')
+
+            x1_combined = bbox_i[0]
+            y1_combined = bbox_i[1]
+            x2_combined = bbox_i[2]
+            y2_combined = bbox_i[3]
+            all_positions = list(positions_i)
+            total_count = count_i
+
+            for j, crowd_j in enumerate(crowds[i + 1:], start=i + 1):
+                if j in used:
+                    continue
+
+                bbox_j = crowd_j['bbox']
+                iou = self._calculate_iou(bbox_i, bbox_j)
+
+                if iou > iou_threshold:
+                    used.add(j)
+                    x1_combined = min(x1_combined, bbox_j[0])
+                    y1_combined = min(y1_combined, bbox_j[1])
+                    x2_combined = max(x2_combined, bbox_j[2])
+                    y2_combined = max(y2_combined, bbox_j[3])
+                    all_positions.extend(crowd_j.get('positions', []))
+                    total_count += crowd_j.get('count', 0)
+
+            used.add(i)
+            merged.append({
+                'bbox': [x1_combined, y1_combined, x2_combined, y2_combined],
+                'count': total_count,
+                'positions': all_positions,
+                'signature': signature_i
+            })
+
+        return merged
+
+    def _calculate_iou(self, bbox1: List[int], bbox2: List[int]) -> float:
+        """
+        计算两个边界框的IoU（交并比）
+
+        Args:
+            bbox1: 边界框1 [x1, y1, x2, y2]
+            bbox2: 边界框2 [x1, y1, x2, y2]
+
+        Returns:
+            IoU值 (0-1)
+        """
+        x1_1, y1_1, x2_1, y2_1 = bbox1
+        x1_2, y1_2, x2_2, y2_2 = bbox2
+
+        xi1 = max(x1_1, x1_2)
+        yi1 = max(y1_1, y1_2)
+        xi2 = min(x2_1, x2_2)
+        yi2 = min(y2_1, y2_2)
+
+        inter_width = max(0, xi2 - xi1)
+        inter_height = max(0, yi2 - yi1)
+        inter_area = inter_width * inter_height
+
+        bbox1_area = (x2_1 - x1_1) * (y2_1 - y1_1)
+        bbox2_area = (x2_2 - x1_2) * (y2_2 - y1_2)
+
+        union_area = bbox1_area + bbox2_area - inter_area
+
+        if union_area == 0:
+            return 0.0
+
+        return inter_area / union_area
 
     def set_confidence_threshold(self, threshold: float):
         """

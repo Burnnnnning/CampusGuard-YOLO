@@ -33,8 +33,8 @@ class Config:
     }
 
     MODEL_PATH = os.path.join(basedir, '..', 'models', 'best.pt')
-    CONFIDENCE_THRESHOLD = 0.5
-    CROWD_CONFIDENCE_THRESHOLD = 0.6
+    CONFIDENCE_THRESHOLD = 0.45
+    CROWD_CONFIDENCE_THRESHOLD = 0.55
     FALL_DOWN_CONFIDENCE_THRESHOLD = 0.65
 
     USE_GPU = torch.cuda.is_available()
@@ -65,8 +65,8 @@ class Config:
 
     # 人群聚集检测配置
     CROWD_DETECTION_ENABLED = True
-    CROWD_EPS = 80  # DBSCAN邻域半径（像素）
-    CROWD_MIN_SAMPLES = 5  # 最少聚集人数
+    CROWD_EPS = 70  # DBSCAN邻域半径（像素）- 缩小以提升重叠人群灵敏度
+    CROWD_MIN_SAMPLES = 4  # 最少聚集人数 - 降低以提升检测覆盖率
     CROWD_DURATION_THRESHOLD = 3.0  # 持续时间阈值（秒）
     CROWD_COOLDOWN = 5.0  # 报警冷却时间（秒）
 

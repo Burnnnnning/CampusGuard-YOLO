@@ -109,7 +109,7 @@ def get_stream_frame():
             return jsonify(make_response_data(message="流未启动", code=404)), 404
 
         detections = stream_service.get_latest_detections(camera_id)
-        annotated_frame = detector.draw_detections(frame, detections)
+        annotated_frame = detector.draw_detections(frame, detections, camera_id)
 
         ret, buffer = cv2.imencode('.jpg', annotated_frame)
         if not ret:
@@ -179,7 +179,7 @@ def get_stream_feed():
                 frame = stream_service.get_latest_frame(camera_id)
                 if frame is not None:
                     detections = stream_service.get_latest_detections(camera_id)
-                    annotated_frame = detector.draw_detections(frame, detections)
+                    annotated_frame = detector.draw_detections(frame, detections, camera_id)
                     
                     # 优化JPEG编码参数
                     encode_params = [cv2.IMWRITE_JPEG_QUALITY, 70]  # 降低质量以提升编码速度
