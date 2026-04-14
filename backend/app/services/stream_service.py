@@ -17,6 +17,7 @@ from app.config import Config
 from app.services.detector_service import detector
 from app.services.event_service import event_service
 from app.services.crowd_service import crowd_service
+from app.services.fall_down_service import fall_down_service
 
 logger = logging.getLogger(__name__)
 
@@ -361,8 +362,6 @@ class StreamService:
                     detection_start_time = current_time
 
                 if camera_id in self.active_streams:
-                    self.active_streams[camera_id]['latest_detections'] = detections
-
                     # 人群聚集检测
                     crowd_events = crowd_service.detect_crowd_from_detections(
                         camera_id, detections, frame.shape
@@ -383,21 +382,33 @@ class StreamService:
                                 'location': location
                             })
 
-                    for detection in detections:
-                        if detection['is_anomaly']:
-                            anomaly_type = detection['class_name_cn']
-                            event_key = f"{camera_id}_{anomaly_type}"
-                            last_time = self.last_event_time.get(event_key, 0)
+                    # 摔倒延迟告警处理
+                    fall_down_alerts, updated_fall_downs = fall_down_service.process_fall_down_detection(
+                        camera_id, detections
+                    )
 
-                            if current_time - last_time >= self.event_cooldown:
-                                self.last_event_time[event_key] = current_time
+                    # 更新检测结果，将摔倒状态信息合并
+                    updated_detections = []
+                    for d in detections:
+                        if d.get('class_name') == 'fall down':
+                            for fd in updated_fall_downs:
+                                if fd['bbox'] == d['bbox']:
+                                    updated_detections.append(fd)
+                                    break
+                            else:
+                                updated_detections.append(d)
+                        else:
+                            updated_detections.append(d)
+                    
+                    self.active_streams[camera_id]['latest_detections'] = updated_detections
 
-                                self.event_queue.put({
-                                    'camera_id': camera_id,
-                                    'frame': frame.copy(),
-                                    'detection': detection,
-                                    'location': location
-                                })
+                    for fall_down_alert in fall_down_alerts:
+                        self.event_queue.put({
+                            'camera_id': camera_id,
+                            'frame': frame.copy(),
+                            'detection': fall_down_alert,
+                            'location': location
+                        })
             except Exception as e:
                 logger.error(f"检测线程出错: {e}")
 

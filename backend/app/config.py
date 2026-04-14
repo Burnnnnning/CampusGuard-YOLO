@@ -73,5 +73,11 @@ class Config:
     CROWD_Y_PADDING_RATIO = 0.6  # Y轴上边距比例（相对于人员高度）
     CROWD_BOTTOM_MARGIN = 30  # 底部边距
 
+    # 摔倒延迟告警配置
+    FALL_DOWN_DELAY_ENABLED = True  # 是否启用摔倒延迟告警
+    FALL_DOWN_DELAY_THRESHOLD = 3.0  # 摔倒状态持续时间阈值（秒）- 建议设置2-5秒
+    FALL_DOWN_COOLDOWN = 5.0  # 摔倒报警冷却时间（秒）
+    FALL_DOWN_IOU_THRESHOLD = 0.3  # 摔倒位置匹配IoU阈值
+
     # 视频流性能优化配置
     VIDEO_RESOLUTION_SCALE = 1.0  # 分辨率缩放因子 (0.7=70%, 1.0=原尺寸)

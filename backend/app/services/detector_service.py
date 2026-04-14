@@ -16,6 +16,7 @@ import time
 
 from app.config import Config
 from app.services.crowd_service import crowd_service
+from app.services.fall_down_service import fall_down_service
 
 logger = logging.getLogger(__name__)
 
