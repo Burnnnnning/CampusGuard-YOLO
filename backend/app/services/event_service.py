@@ -133,8 +133,12 @@ class EventService:
                     (bbox[2], bbox[3]),
                     (0, 0, 255), 2)
 
-        label = f"{detection['class_name_cn']}: {detection['confidence']:.2f}"
-        
+        if detection.get('class_name') == 'crowd_gathering':
+            crowd_count = detection.get('crowd_count', 0)
+            label = f"{detection['class_name_cn']}: {crowd_count}人"
+        else:
+            label = f"{detection['class_name_cn']}: {detection['confidence']:.2f}"
+
         if self.font is not None:
             pil_image = Image.fromarray(cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB))
             draw = ImageDraw.Draw(pil_image)

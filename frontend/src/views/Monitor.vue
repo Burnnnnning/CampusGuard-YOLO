@@ -93,7 +93,7 @@
               <div class="alert-meta">
                 <span class="alert-camera">
                   <el-icon><VideoCamera /></el-icon>
-                  {{ alert.camera_name || alert.camera_location || '未知摄像头' }}
+                  {{ getCameraDisplay(alert) }}
                 </span>
                 <span class="alert-time">
                   <el-icon><Clock /></el-icon>
@@ -229,6 +229,12 @@ const cameraFormRules = {
 
 const getAlertLevel = getAnomalyTypeLevel
 
+const getCameraDisplay = (alert) => {
+  const name = alert.camera_name || '未知摄像头'
+  const location = alert.camera_location || ''
+  return location ? `${name}-${location}` : name
+}
+
 const filteredAlerts = computed(() => {
   return recentAlerts.value.filter(alert => alert.status === activeStatusTab.value)
 })
@@ -349,8 +355,18 @@ const handleViewAlert = (alert) => {
   alertDialogVisible.value = true
 }
 
-const handleAlertConfirm = () => {
-  unreadAlerts.value = Math.max(0, unreadAlerts.value - 1)
+const handleAlertConfirm = async () => {
+  try {
+    if (currentAlert.value && currentAlert.value.status === 'pending') {
+      await updateEventStatus(currentAlert.value.id, 'processed')
+      currentAlert.value.status = 'processed'
+      pendingCount.value = Math.max(0, pendingCount.value - 1)
+      processedCount.value++
+    }
+    unreadAlerts.value = Math.max(0, unreadAlerts.value - 1)
+  } catch (error) {
+    ElMessage.error('确认处理失败')
+  }
 }
 
 const handleConfigUpdated = (cameraId, config) => {
@@ -437,7 +453,7 @@ onUnmounted(() => {
   flex: 1;
   padding: 24px;
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr minmax(320px, 400px);
   gap: 24px;
   overflow: auto;
 }
@@ -567,6 +583,8 @@ onUnmounted(() => {
   background: #f9fafc;
   transition: all 0.3s;
   gap: 12px;
+  word-break: break-word;
+  overflow-wrap: break-word;
 
   &:hover {
     background: #f5f7fa;
@@ -602,8 +620,9 @@ onUnmounted(() => {
 
 .alert-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   font-size: 13px;
   color: var(--text-secondary);
 }
@@ -617,11 +636,15 @@ onUnmounted(() => {
 }
 
 .alert-camera {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
   font-size: 13px;
   color: var(--text-regular);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .alert-time {
@@ -634,12 +657,27 @@ onUnmounted(() => {
 
 @media (max-width: 1400px) {
   .monitor-main {
+    grid-template-columns: 1fr minmax(280px, 360px);
+  }
+
+  .alerts-section {
+    max-height: 400px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .monitor-main {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
   }
 
   .alerts-section {
-    max-height: 300px;
+    max-height: 350px;
+    min-width: 0;
+  }
+
+  .cameras-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

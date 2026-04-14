@@ -48,12 +48,22 @@
         >
           {{ isRunning ? '停止' : '启动' }}
         </el-button>
+        <el-button
+          type="default"
+          :icon="FullScreen"
+          size="small"
+          :disabled="!isRunning"
+          @click="toggleFullscreen"
+        >
+          放大
+        </el-button>
       </div>
     </div>
 
     <div class="stream-content">
       <div v-if="isRunning" class="video-wrapper">
         <img
+          :id="`video-${cameraId}`"
           :src="streamUrl"
           alt="实时画面"
           class="video-feed"
@@ -125,7 +135,7 @@
 import { ref, computed, watch, onUnmounted, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose, Edit, Delete
+  VideoCamera, VideoPlay, VideoPause, Warning, CircleClose, Edit, Delete, FullScreen
 } from '@element-plus/icons-vue'
 import {
   startStream as apiStartStream,
@@ -262,6 +272,17 @@ const toggleStream = () => {
     stopStream()
   } else {
     startStream()
+  }
+}
+
+const toggleFullscreen = () => {
+  const videoElement = document.getElementById(`video-${props.cameraId}`)
+  if (videoElement && videoElement.requestFullscreen) {
+    if (document.fullscreenElement) {
+      document.exitFullscreen()
+    } else {
+      videoElement.requestFullscreen()
+    }
   }
 }
 
@@ -512,5 +533,10 @@ onUnmounted(() => {
   background: #fef0f0;
   color: var(--danger-color);
   font-size: 13px;
+}
+
+:fullscreen .video-feed {
+  object-fit: contain;
+  background: #000;
 }
 </style>

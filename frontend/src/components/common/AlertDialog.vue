@@ -50,7 +50,7 @@
           </span>
         </el-descriptions-item>
         <el-descriptions-item label="摄像头" :span="2">
-          {{ event.camera_id }} - {{ event.location || '未知位置' }}
+          {{ event.camera_name || '未知摄像头' }} - {{ event.camera_location || '未知位置' }}
         </el-descriptions-item>
         <el-descriptions-item v-if="event.bbox_count" label="检测框数量" :span="2">
           {{ event.bbox_count }}

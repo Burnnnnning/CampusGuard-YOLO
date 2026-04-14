@@ -303,11 +303,12 @@ class DetectorService:
         if merged_crowds:
             detections = [d for d in detections if d.get('class_name') != 'crowd_gathering']
 
-        # 绘制活跃人群红色矩形框
+        # 绘制活跃人群红色矩形框（只绘制5人及以上的聚集）
         if merged_crowds:
             for crowd in merged_crowds:
-                bbox = crowd['bbox']
-                cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (0, 0, 255), 3)
+                if crowd['count'] >= Config.CROWD_MIN_SAMPLES:
+                    bbox = crowd['bbox']
+                    cv2.rectangle(annotated_frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (0, 0, 255), 3)
 
         # 如果没有其他检测，只有活跃人群，直接返回
         if len(detections) == 0:
@@ -315,19 +316,21 @@ class DetectorService:
                 pil_image = Image.fromarray(cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB))
                 draw = ImageDraw.Draw(pil_image)
                 for crowd in merged_crowds:
-                    bbox = crowd['bbox']
-                    count = crowd['count']
-                    label = f"人群聚集: {count}人"
-                    text_position = (bbox[0], max(0, bbox[1] - 25))
-                    draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
+                    if crowd['count'] >= Config.CROWD_MIN_SAMPLES:
+                        bbox = crowd['bbox']
+                        count = crowd['count']
+                        label = f"人群聚集: {count}人"
+                        text_position = (bbox[0], max(0, bbox[1] - 25))
+                        draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
                 annotated_frame = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
             elif merged_crowds:
                 for crowd in merged_crowds:
-                    bbox = crowd['bbox']
-                    count = crowd['count']
-                    label = f"Crowd: {count}"
-                    cv2.putText(annotated_frame, label, (bbox[0], max(0, bbox[1] - 10)),
-                               cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+                    if crowd['count'] >= Config.CROWD_MIN_SAMPLES:
+                        bbox = crowd['bbox']
+                        count = crowd['count']
+                        label = f"Crowd: {count}"
+                        cv2.putText(annotated_frame, label, (bbox[0], max(0, bbox[1] - 10)),
+                                   cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
             return annotated_frame
 
         # 检查是否有人群聚集事件
@@ -367,14 +370,15 @@ class DetectorService:
         pil_image = Image.fromarray(cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB))
         draw = ImageDraw.Draw(pil_image)
 
-        # 绘制活跃人群标签
+        # 绘制活跃人群标签（只绘制5人及以上的聚集）
         if merged_crowds and self.font is not None:
             for crowd in merged_crowds:
-                bbox = crowd['bbox']
-                count = crowd['count']
-                label = f"人群聚集: {count}人"
-                text_position = (bbox[0], max(0, bbox[1] - 25))
-                draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
+                if crowd['count'] >= Config.CROWD_MIN_SAMPLES:
+                    bbox = crowd['bbox']
+                    count = crowd['count']
+                    label = f"人群聚集: {count}人"
+                    text_position = (bbox[0], max(0, bbox[1] - 25))
+                    draw.text(text_position, label, font=self.font, fill=(255, 0, 0))
 
         # 绘制其他检测标签
         if self.font is not None:

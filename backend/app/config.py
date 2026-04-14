@@ -65,10 +65,13 @@ class Config:
 
     # 人群聚集检测配置
     CROWD_DETECTION_ENABLED = True
-    CROWD_EPS = 70  # DBSCAN邻域半径（像素）- 缩小以提升重叠人群灵敏度
-    CROWD_MIN_SAMPLES = 4  # 最少聚集人数 - 降低以提升检测覆盖率
+    CROWD_EPS = 100  # DBSCAN邻域半径（像素）- 增大以更好检测重叠人群
+    CROWD_MIN_SAMPLES = 5  # 最少聚集人数
     CROWD_DURATION_THRESHOLD = 3.0  # 持续时间阈值（秒）
     CROWD_COOLDOWN = 5.0  # 报警冷却时间（秒）
+    CROWD_X_MARGIN = 50  # 水平边距 - 增大以覆盖相互遮挡的人群
+    CROWD_Y_PADDING_RATIO = 0.6  # Y轴上边距比例（相对于人员高度）
+    CROWD_BOTTOM_MARGIN = 30  # 底部边距
 
     # 视频流性能优化配置
     VIDEO_RESOLUTION_SCALE = 1.0  # 分辨率缩放因子 (0.7=70%, 1.0=原尺寸)

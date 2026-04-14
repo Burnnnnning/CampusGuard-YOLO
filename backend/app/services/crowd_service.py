@@ -243,16 +243,16 @@ class CrowdDetectionService:
 
             # 基于人员检测框的平均高度动态计算Y轴偏移
             avg_height = np.mean([bbox[3] - bbox[1] for bbox in cluster_bboxes])
-            y_padding = int(avg_height * 0.4)  # 增大上边距至平均高度的40%，更好覆盖重叠人群
+            y_padding = int(avg_height * Config.CROWD_Y_PADDING_RATIO)
 
-            # 使用更大的水平边距以覆盖相互遮挡的人群
-            x_margin = 25
+            x_margin = Config.CROWD_X_MARGIN
+            bottom_margin = Config.CROWD_BOTTOM_MARGIN
 
             cluster_bbox = [
                 min(all_x) - x_margin,
                 min(all_y) - y_padding,
                 max(all_x) + x_margin,
-                max(all_y) + 15  # 底部稍大边距
+                max(all_y) + bottom_margin
             ]
 
             clusters.append({
