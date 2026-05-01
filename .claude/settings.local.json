@@ -16,7 +16,9 @@
       "Bash(mysql:*)",
       "Bash(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 \"D:/Desktop/GraduationProjectCode/backend/videos/video01.mp4\")",
       "Bash(python:*)",
-      "Bash(xargs -r taskkill /F)"
+      "Bash(xargs -r taskkill /F)",
+      "Bash(find . -name \"*.py\" -exec grep -l \"delete.*event\\\\|cleanup\\\\|expire\" {} \\\\;)",
+      "Bash(find . *)"
     ]
   }
 }
