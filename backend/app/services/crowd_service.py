@@ -5,7 +5,7 @@
 """
 import numpy as np
 from sklearn.cluster import DBSCAN
-from typing import List, Dict, Tuple, Optional
+from typing import List, Dict, Tuple
 import time
 import logging
 import threading
@@ -21,7 +21,11 @@ def get_foot_position(bbox: List[int]) -> Tuple[int, int]:
 
     Args:
         bbox: 边界框 [x1, y1, x2, y2]
-
+        [x1, y1, x2, y2] 是目标检测中的标准边界框格式：
+        - x1: 框的左上角 x 坐标 (left)
+        - y1: 框的左上角 y 坐标 (top)
+        - x2: 框的右下角 x 坐标 (right)
+        - y2: 框的右下角 y 坐标 (bottom)
     Returns:
         底边中心点坐标 (x, y)
     """
@@ -45,7 +49,7 @@ class CrowdTracker:
             duration_threshold: 持续时间阈值（秒）
         """
         self.duration_threshold = duration_threshold
-        # 结构: {camera_id: {cluster_signature: {'start_time': float, 'count': int}}}
+        # 结构: {camera_id: {cluster_signature: {'start_time', 'last_update', 'count', 'bbox', 'positions', 'alerted'}}}
         self.crowd_states: Dict[int, Dict[str, dict]] = {}
         self.lock = threading.Lock()
         self.bbox_smoothing_factor = 0.4  # 边界框平滑系数，增大以更快响应人群变化
@@ -141,11 +145,11 @@ class CrowdTracker:
                         'alerted': False
                     }
 
-            # 清理过期的聚集状态（超过3秒未更新）
+            # 清理过期的聚集状态
             expired = []
             for sig in state:
                 if sig not in current_signatures:
-                    if current_time - state[sig]['last_update'] > 3.0:
+                    if current_time - state[sig]['last_update'] > self.expired_threshold:
                         expired.append(sig)
 
             for sig in expired:
@@ -255,6 +259,15 @@ class CrowdDetectionService:
                 max(all_y) + bottom_margin
             ]
 
+            frame_h, frame_w = frame_shape[0], frame_shape[1]
+            if frame_h > 0 and frame_w > 0:
+                cluster_bbox = [
+                    max(0, min(cluster_bbox[0], frame_w - 1)),
+                    max(0, min(cluster_bbox[1], frame_h - 1)),
+                    max(0, min(cluster_bbox[2], frame_w - 1)),
+                    max(0, min(cluster_bbox[3], frame_h - 1)),
+                ]
+
             clusters.append({
                 'label': int(label),
                 'count': len(cluster_indices),
@@ -362,7 +375,7 @@ class CrowdDetectionService:
 
             for signature, state in self.tracker.crowd_states[camera_id].items():
                 if state.get('alerted', False) and state.get('count', 0) >= Config.CROWD_MIN_SAMPLES:
-                    if current_time - state['last_update'] <= 3.0:
+                    if current_time - state['last_update'] <= self.tracker.expired_threshold:
                         active_crowds.append({
                             'bbox': state['bbox'],
                             'count': state['count'],
