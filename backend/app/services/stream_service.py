@@ -66,6 +66,7 @@ class StreamService:
         self.last_event_time = {}
         self.event_cooldown = 3.0
         self.detection_interval = 3  # 每3帧检测一次，平衡性能和检测频率
+        self.detection_enabled = True  # YOLO检测开关
 
     def start_stream(self, source: str = None, location: str = None, source_type: str = None, camera_id: int = None) -> bool:
         """
@@ -346,6 +347,11 @@ class StreamService:
 
             try:
                 frame_count += 1
+                if not self.detection_enabled:
+                    if camera_id in self.active_streams:
+                        self.active_streams[camera_id]['latest_detections'] = []
+                    continue
+
                 if frame_count % self.detection_interval != 0:
                     continue
 
@@ -412,6 +418,24 @@ class StreamService:
             except Exception as e:
                 logger.error(f"检测线程出错: {e}")
 
+    def toggle_detection(self, enabled: bool = None) -> bool:
+        """
+        切换YOLO检测状态
+
+        Args:
+            enabled: 是否启用检测，为None则切换状态
+
+        Returns:
+            当前的检测启用状态
+        """
+        if enabled is None:
+            self.detection_enabled = not self.detection_enabled
+        else:
+            self.detection_enabled = enabled
+        status = "启用" if self.detection_enabled else "关闭"
+        logger.info(f"YOLO检测已{status}")
+        return self.detection_enabled
+
     def get_stream_status(self, camera_id: int = None) -> Optional[Dict]:
         """
         获取流状态
@@ -436,10 +460,11 @@ class StreamService:
                     'latest_detections': len(stream['latest_detections']),
                     'fps': stream.get('fps', 0),
                     'detection_fps': stream.get('detection_fps', 0),
-                    'is_running': True
+                    'is_running': True,
+                    'detection_enabled': self.detection_enabled
                 })
             return result
-        
+
         if camera_id in self.active_streams:
             stream = self.active_streams[camera_id]
             return {
@@ -452,7 +477,8 @@ class StreamService:
                 'latest_detections': len(stream['latest_detections']),
                 'fps': stream.get('fps', 0),
                 'detection_fps': stream.get('detection_fps', 0),
-                'is_running': True
+                'is_running': True,
+                'detection_enabled': self.detection_enabled
             }
         
         camera = Camera.get_camera_by_id(camera_id)
@@ -464,7 +490,8 @@ class StreamService:
                 'source_type': camera.source_type,
                 'fps': 0,
                 'detection_fps': 0,
-                'is_running': False
+                'is_running': False,
+                'detection_enabled': self.detection_enabled
             }
         
         return {
@@ -474,7 +501,8 @@ class StreamService:
             'source_type': 'file',
             'fps': 0,
             'detection_fps': 0,
-            'is_running': False
+            'is_running': False,
+            'detection_enabled': self.detection_enabled
         }
 
     def get_latest_frame(self, camera_id: int = None) -> Optional[np.ndarray]:

@@ -38,3 +38,11 @@ export function updateCamera(cameraId, data) {
 export function deleteCamera(cameraId) {
     return http.delete(`/cameras/${cameraId}`);
 }
+
+export function toggleDetection(enabled = null) {
+    const data = {};
+    if (enabled !== null) {
+        data.enabled = enabled;
+    }
+    return http.post('/detect/toggle', data);
+}

@@ -50,6 +50,15 @@
         </el-button>
         <el-button
           type="default"
+          size="small"
+          :disabled="!isRunning"
+          :icon="detectionEnabled ? VideoCamera : VideoPause"
+          @click="handleToggleDetection"
+        >
+          {{ detectionEnabled ? '检测中' : '仅视频' }}
+        </el-button>
+        <el-button
+          type="default"
           :icon="FullScreen"
           size="small"
           :disabled="!isRunning"
@@ -142,7 +151,8 @@ import {
   stopStream as apiStopStream,
   getStreamUrl,
   getStreamStatus,
-  updateCamera
+  updateCamera,
+  toggleDetection
 } from '@/api/stream'
 
 const props = defineProps({
@@ -198,6 +208,7 @@ const hasError = ref(false)
 const errorMessage = ref('')
 const fps = ref(0)
 const lastAnomaly = ref(null)
+const detectionEnabled = ref(true)
 let fpsTimer = null
 
 const streamUrl = computed(() => {
@@ -290,6 +301,18 @@ const handleDelete = () => {
   emit('delete')
 }
 
+const handleToggleDetection = async () => {
+  try {
+    const response = await toggleDetection()
+    if (response.data) {
+      detectionEnabled.value = response.data.detection_enabled
+    }
+    ElMessage.success(detectionEnabled.value ? 'YOLO检测已开启' : '已关闭YOLO检测，仅显示视频')
+  } catch (error) {
+    ElMessage.error('切换检测状态失败: ' + (error.message || '未知错误'))
+  }
+}
+
 const openEditDialog = () => {
   editForm.value = {
     cameraId: props.cameraId,
@@ -380,6 +403,7 @@ const checkStreamStatus = async () => {
     const response = await getStreamStatus(props.cameraId)
     if (response?.data?.is_running) {
       isRunning.value = true
+      detectionEnabled.value = response.data.detection_enabled !== false
       startFpsCounter()
       emit('started')
     }

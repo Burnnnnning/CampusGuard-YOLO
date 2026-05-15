@@ -295,6 +295,33 @@ def set_confidence_threshold():
         return jsonify(make_response_data(message=f"设置失败: {e}", code=500)), 500
 
 
+@stream_bp.route('/api/detect/toggle', methods=['POST'])
+def toggle_detection():
+    """
+    切换YOLO检测开关
+
+    Request Body:
+        enabled: 是否启用检测（可选，不传则切换状态）
+
+    Returns:
+        JSON: 当前检测启用状态
+    """
+    try:
+        data = request.get_json() or {}
+        enabled = data.get('enabled')
+
+        current_status = stream_service.toggle_detection(enabled)
+        status_text = "已启用" if current_status else "已关闭"
+
+        return jsonify(make_response_data(
+            data={'detection_enabled': current_status},
+            message=f"YOLO检测{status_text}"
+        ))
+    except Exception as e:
+        logger.error(f"切换检测状态失败: {e}")
+        return jsonify(make_response_data(message=f"切换失败: {e}", code=500)), 500
+
+
 @stream_bp.route('/api/detect/classes', methods=['GET'])
 def get_detection_classes():
     """
