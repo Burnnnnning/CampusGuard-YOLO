@@ -43,37 +43,11 @@ export function getLatestEvents(limit = 10) {
 }
 
 /**
- * 根据时间范围获取事件
- * @param {string} startTime 开始时间
- * @param {string} endTime 结束时间
- * @param {Object} otherParams 其他查询参数
- * @returns {Promise}
- */
-export function getEventsByTimeRange(startTime, endTime, otherParams = {}) {
-    return http.get('/events', {
-        params: {
-            start_time: startTime,
-            end_time: endTime,
-            ...otherParams
-        }
-    });
-}
-
-/**
  * 获取今日告警统计
  * @returns {Promise}
  */
 export function getTodayAlerts() {
     return http.get('/alerts/today');
-}
-
-/**
- * 删除事件
- * @param {number} eventId 事件ID
- * @returns {Promise}
- */
-export function deleteEvent(eventId) {
-    return http.delete(`/events/${eventId}`);
 }
 
 /**
@@ -87,25 +61,6 @@ export function updateEventStatus(eventId, status) {
 }
 
 /**
- * 获取事件截图
- * @param {number} eventId 事件ID
- * @returns {string} 截图URL
- */
-export function getEventScreenshotUrl(eventId) {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || 'http://localhost:5000';
-    return `${baseUrl}/api/events/${eventId}/screenshot`;
-}
-
-/**
- * 获取事件统计信息
- * @param {number} days 统计天数（默认7）
- * @returns {Promise}
- */
-export function getEventStatistics(days = 7) {
-    return http.get('/events/statistics', { params: { days } });
-}
-
-/**
  * 获取所有事件类型
  * @returns {Promise}
  */
@@ -113,33 +68,4 @@ export function getEventTypes() {
     return http.get('/events/types');
 }
 
-/**
- * 获取所有事件位置
- * @returns {Promise}
- */
-export function getEventLocations() {
-    return http.get('/events/locations');
-}
 
-/**
- * 获取警报摘要
- * @param {number} hours 统计小时数（默认24）
- * @returns {Promise}
- */
-export function getAlertsSummary(hours = 24) {
-    return http.get('/alerts/summary', { params: { hours } });
-}
-
-/**
- * 导出事件数据
- * @param {Object} params 导出参数
- * @param {string} params.start_time 开始时间
- * @param {string} params.end_time 结束时间
- * @param {string} params.format 导出格式（json, csv）
- * @param {number} params.camera_id 摄像头ID（可选）
- * @param {string} params.anomaly_type 异常类型（可选）
- * @returns {Promise}
- */
-export function exportEvents(params) {
-    return http.post('/events/export', params);
-}
