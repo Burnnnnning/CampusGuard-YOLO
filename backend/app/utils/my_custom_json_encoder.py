@@ -7,7 +7,3 @@ class CustomJSONProvider(DefaultJSONProvider):
         if isinstance(obj, timedelta):
             return str(obj)
         return super().default(obj)
-
-
-class SQLAJSONEncoder:
-    pass

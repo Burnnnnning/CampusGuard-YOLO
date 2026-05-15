@@ -4,7 +4,6 @@
 """
 from flask import Blueprint, request, jsonify, Response
 import cv2
-import numpy as np
 from datetime import datetime
 import logging
 import time

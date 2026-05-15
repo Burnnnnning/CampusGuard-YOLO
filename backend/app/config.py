@@ -60,7 +60,6 @@ class Config:
     DEFAULT_CAMERA_LOCATION = '默认摄像头'
 
     CORS_ORIGINS = os.environ.get('CORS_ORIGINS', '*')
-    JSON_AS_ASCII = False
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
 
     # 人群聚集检测配置

@@ -4,7 +4,6 @@
 from flask import Blueprint, jsonify
 import logging
 import psutil
-import os
 from datetime import datetime
 
 from app.services.stream_service import stream_service
@@ -202,27 +201,6 @@ def get_database_status():
         return jsonify(make_response_data(data=db_status))
     except Exception as e:
         logger.error(f"获取数据库状态失败: {e}")
-        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
-
-
-@system_bp.route('/api/system/version', methods=['GET'])
-def get_version():
-    """
-    获取系统版本信息
-
-    Returns:
-        JSON: 版本信息
-    """
-    try:
-        version = {
-            'version': '3.0.0',
-            'mode': '单摄像头模式',
-            'build_date': '2025-03-20',
-            'description': '校园监控系统 v3.0.0 - 单摄像头模式'
-        }
-        return jsonify(make_response_data(data=version))
-    except Exception as e:
-        logger.error(f"获取版本信息失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
 

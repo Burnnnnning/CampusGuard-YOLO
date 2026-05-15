@@ -5,11 +5,10 @@
 import cv2
 import numpy as np
 from ultralytics import YOLO
-from typing import List, Dict, Tuple, Optional
+from typing import List, Dict
 import threading
 import logging
 import torch
-import torch.serialization
 from PIL import Image, ImageDraw, ImageFont
 import os
 import time
@@ -197,83 +196,6 @@ class DetectorService:
             obj['class_name_cn'] = self.model_classes.get(obj['class_name'], obj['class_name'])
 
         return detections
-
-    def detect_stream(self, rtsp_url: str, callback_func, stop_event: threading.Event):
-        """
-        对 RTSP 视频流进行实时检测
-
-        Args:
-            rtsp_url: RTSP 流地址
-            callback_func: 回调函数，接收检测结果
-            stop_event: 停止事件，用于终止检测
-        """
-        cap = cv2.VideoCapture(rtsp_url)
-        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # 减少缓冲延迟
-
-        if not cap.isOpened():
-            logger.error(f"无法打开视频流: {rtsp_url}")
-            return
-
-        try:
-            while not stop_event.is_set():
-                ret, frame = cap.read()
-                if not ret:
-                    logger.warning(f"读取帧失败: {rtsp_url}")
-                    break
-
-                # 执行检测
-                detections = self.detect(frame)
-
-                # 调用回调函数处理检测结果
-                if detections:
-                    callback_func(frame, detections)
-
-                # 控制帧率
-                cv2.waitKey(1)
-
-        except Exception as e:
-            logger.error(f"视频流检测过程中出错: {e}")
-        finally:
-            cap.release()
-            logger.info(f"视频流检测已停止: {rtsp_url}")
-
-    def detect_video_file(self, video_path: str, callback_func):
-        """
-        对本地视频文件进行检测
-
-        Args:
-            video_path: 视频文件路径
-            callback_func: 回调函数，接收检测结果
-        """
-        cap = cv2.VideoCapture(video_path)
-
-        if not cap.isOpened():
-            logger.error(f"无法打开视频文件: {video_path}")
-            return False
-
-        frame_count = 0
-        try:
-            while True:
-                ret, frame = cap.read()
-                if not ret:
-                    break
-
-                # 执行检测
-                detections = self.detect(frame)
-
-                # 调用回调函数处理检测结果
-                if detections:
-                    callback_func(frame, detections, frame_count)
-
-                frame_count += 1
-
-            return True
-
-        except Exception as e:
-            logger.error(f"视频文件检测过程中出错: {e}")
-            return False
-        finally:
-            cap.release()
 
     def draw_detections(self, frame: np.ndarray, detections: List[Dict], camera_id: int = None) -> np.ndarray:
         """
@@ -508,65 +430,6 @@ class DetectorService:
                 'count': total_count,
                 'positions': all_positions,
                 'signature': sig
-            })
-
-        return merged
-
-    def _merge_overlapping_boxes(self, crowds: List[Dict], iou_threshold: float = 0.5) -> List[Dict]:
-        """
-        合并重叠的检测框，使用并集包围框合并高度重叠的框
-
-        Args:
-            crowds: 人群聚集列表，每个包含 bbox 和 count
-            iou_threshold: IoU阈值，超过此值认为两个框属于同一群体
-
-        Returns:
-            合并后的人群列表
-        """
-        if len(crowds) <= 1:
-            return crowds
-
-        merged = []
-        used = set()
-
-        for i, crowd_i in enumerate(crowds):
-            if i in used:
-                continue
-
-            bbox_i = crowd_i['bbox']
-            positions_i = crowd_i['positions']
-            count_i = crowd_i['count']
-            signature_i = crowd_i.get('signature', '')
-
-            x1_combined = bbox_i[0]
-            y1_combined = bbox_i[1]
-            x2_combined = bbox_i[2]
-            y2_combined = bbox_i[3]
-            all_positions = list(positions_i)
-            total_count = count_i
-
-            for j, crowd_j in enumerate(crowds[i + 1:], start=i + 1):
-                if j in used:
-                    continue
-
-                bbox_j = crowd_j['bbox']
-                iou = self._calculate_iou(bbox_i, bbox_j)
-
-                if iou > iou_threshold:
-                    used.add(j)
-                    x1_combined = min(x1_combined, bbox_j[0])
-                    y1_combined = min(y1_combined, bbox_j[1])
-                    x2_combined = max(x2_combined, bbox_j[2])
-                    y2_combined = max(y2_combined, bbox_j[3])
-                    all_positions.extend(crowd_j.get('positions', []))
-                    total_count += crowd_j.get('count', 0)
-
-            used.add(i)
-            merged.append({
-                'bbox': [x1_combined, y1_combined, x2_combined, y2_combined],
-                'count': total_count,
-                'positions': all_positions,
-                'signature': signature_i
             })
 
         return merged
