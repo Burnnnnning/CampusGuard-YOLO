@@ -22,15 +22,18 @@ frontend/dist-ssr/
 *.local
 
 # === Large binary / data files ===
-backend/videos/*.mp4
-backend/videos/*.avi
-backend/videos/*.mov
-backend/videos/*.mkv
-backend/models/*.pt
-backend/models/*.pth
-backend/models/*.onnx
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.pt
+*.pth
+*.onnx
+backend/videos/
 backend/screenshots/
 backend/data/
+数据集/
+YOLO模型训练代码/
 
 # === Logs ===
 logs/
