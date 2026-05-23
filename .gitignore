@@ -28,8 +28,6 @@ frontend/dist-ssr/
 *.mkv
 *.pth
 *.onnx
-*.pt
-!backend/models/best.pt
 backend/videos/
 backend/screenshots/
 backend/data/
