@@ -232,7 +232,7 @@ const getAlertLevel = getAnomalyTypeLevel
 const getCameraDisplay = (alert) => {
   const name = alert.camera_name || '未知摄像头'
   const location = alert.camera_location || ''
-  return location ? `${name}-${location}` : name
+  return location ? `${name} - ${location}` : name
 }
 
 const filteredAlerts = computed(() => {

@@ -6,16 +6,17 @@
         stripe
         border
         style="width: 100%"
+        max-height="calc(100vh - 480px)"
         :default-sort="{ prop: 'created_at', order: 'descending' }"
         @sort-change="handleSortChange"
         :empty-text="'暂无事件记录'"
       >
-        <el-table-column type="index" label="序号" width="60" align="center" />
+        <el-table-column type="index" label="序号" width="100" align="center" />
 
         <el-table-column
           prop="created_at"
           label="时间"
-          width="180"
+          width="170"
           sortable
           align="center"
         >
@@ -27,8 +28,9 @@
         <el-table-column
           prop="camera_name"
           label="摄像头名称"
-          width="120"
+          width="200"
           align="center"
+          show-overflow-tooltip
         >
           <template #default="{ row }">
             <span class="camera-name">{{ row.camera_name || '摄像头 ' + row.camera_id }}</span>
@@ -42,7 +44,7 @@
           align="center"
         >
           <template #default="{ row }">
-            <el-tag :type="getAnomalyTypeTagType(row.anomaly_type)" size="large">
+            <el-tag :type="getAnomalyTypeTagType(row.anomaly_type)" size="small">
               {{ row.anomaly_type }}
             </el-tag>
           </template>
@@ -51,13 +53,13 @@
         <el-table-column
           prop="status"
           label="状态"
-          width="100"
+          width="120"
           align="center"
         >
           <template #default="{ row }">
             <el-tag 
               :type="row.status === 'pending' ? 'warning' : 'success'" 
-              size="default"
+              size="small"
               effect="plain"
             >
               {{ row.status === 'pending' ? '待处理' : '已处理' }}
@@ -68,7 +70,7 @@
         <el-table-column
           prop="confidence"
           label="置信度"
-          width="120"
+          width="150"
           sortable
           align="center"
         >
@@ -77,7 +79,7 @@
               <el-progress
                 :percentage="getConfidencePercent(row.confidence)"
                 :color="getConfidenceColor(row.confidence)"
-                :stroke-width="8"
+                :stroke-width="6"
               />
               <span class="confidence-value">{{ formatConfidence(row.confidence) }}</span>
             </div>
@@ -86,8 +88,9 @@
 
         <el-table-column
           prop="camera_location"
-          label="位置"
-          min-width="200"
+          label="摄像头位置"
+          min-width="180"
+          show-overflow-tooltip
         >
           <template #default="{ row }">
             {{ getCameraDisplay(row) }}
@@ -96,7 +99,7 @@
 
         <el-table-column
           label="操作"
-          width="120"
+          width="180"
           align="center"
           fixed="right"
         >
@@ -218,15 +221,9 @@ const handleSortChange = ({ prop, order }) => {
 
 .event-list {
   flex: 1;
-  overflow-y: auto;
 
   .event-time {
-    font-family: monospace;
     font-size: 13px;
-  }
-
-  .camera-name {
-    font-weight: 500;
   }
 
   .confidence-wrapper {
@@ -241,12 +238,20 @@ const handleSortChange = ({ prop, order }) => {
   }
 
   :deep(.el-table) {
+    font-family: 'Microsoft YaHei', sans-serif;
+    font-size: 14px;
+    font-weight: bold;
+
     .el-table__body-wrapper {
       .el-table__row {
         &:hover {
           background-color: #f5f7fa;
         }
       }
+    }
+
+    .el-tag {
+      font-size: 14px;
     }
   }
 }

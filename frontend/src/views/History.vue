@@ -11,7 +11,6 @@
                 :options="cameraCascaderOptions"
                 :props="{ value: 'value', label: 'label', children: 'children', checkStrictly: false }"
                 placeholder="全部"
-                clearable
                 style="width: 220px"
                 popper-class="camera-cascader-popper"
               />
@@ -20,11 +19,9 @@
             <el-form-item label="事件类型">
               <el-select
                 v-model="queryForm.anomalyType"
-                placeholder="全部"
-                clearable
                 style="width: 140px"
               >
-                <el-option label="全部" :value="null" />
+                <el-option label="全部" value="all" />
                 <el-option
                   v-for="type in anomalyTypeOptions"
                   :key="type.value"
@@ -64,9 +61,6 @@
               </el-button>
               <el-button :icon="Refresh" @click="handleReset">
                 重置
-              </el-button>
-              <el-button :icon="Download" @click="handleExport">
-                导出
               </el-button>
             </el-form-item>
           </el-form>
@@ -190,7 +184,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
-  Search, Refresh, DataLine, User, TrendCharts, Picture
+  Search, Refresh, DataLine, User, TrendCharts, Picture, Warning
 } from '@element-plus/icons-vue'
 import AppLayout from '@/components/common/AppLayout.vue'
 import EventList from '@/components/common/EventList.vue'
@@ -221,17 +215,18 @@ const buildCascaderOptions = (cameras) => {
     }
     groups[name].push({ value: c.id, label: location })
   })
-  return Object.entries(groups).map(([name, children]) => ({
+  const cameraOptions = Object.entries(groups).map(([name, children]) => ({
     value: name,
     label: name,
     children,
   }))
+  return [{ value: null, label: '全部' }, ...cameraOptions]
 }
 
 // 查询表单
 const queryForm = ref({
-  cameraPath: null,
-  anomalyType: null,
+  cameraPath: [null],
+  anomalyType: 'all',
   dateRange: null,
   minConfidence: 0
 })
@@ -324,7 +319,7 @@ const handleQuery = async () => {
 
     const params = {
       camera_id: cameraId,
-      anomaly_type: queryForm.value.anomalyType,
+      anomaly_type: queryForm.value.anomalyType === 'all' ? null : queryForm.value.anomalyType,
       start_time,
       end_time,
       page: pagination.value.page,
@@ -366,8 +361,8 @@ const handleQuery = async () => {
 // 重置查询
 const handleReset = () => {
   queryForm.value = {
-    cameraPath: null,
-    anomalyType: null,
+    cameraPath: [null],
+    anomalyType: 'all',
     dateRange: null,
     minConfidence: 0
   }

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 应用配置文件 - 集中管理所有配置参数
-单摄像头模式配置
+多摄像头模式配置
 """
 import os
 import torch
