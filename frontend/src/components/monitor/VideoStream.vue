@@ -3,7 +3,7 @@
     <div class="stream-header">
       <div class="camera-info">
         <el-icon class="camera-icon"><VideoCamera /></el-icon>
-        <span class="camera-name">{{ cameraName || location || '默认摄像头' }}</span>
+        <span class="camera-name">{{ displayName }}</span>
         <el-tag
           :type="statusTagType"
           size="small"
@@ -213,6 +213,13 @@ let fpsTimer = null
 
 const streamUrl = computed(() => {
   return getStreamUrl(props.cameraId)
+})
+
+const displayName = computed(() => {
+  if (props.cameraName && props.location) {
+    return `${props.cameraName} - ${props.location}`
+  }
+  return props.cameraName || props.location || '默认摄像头'
 })
 
 const statusText = computed(() => {

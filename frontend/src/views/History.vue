@@ -5,21 +5,16 @@
       <div class="query-section">
         <el-card shadow="never" class="query-card">
           <el-form :model="queryForm" inline class="query-form">
-            <el-form-item label="摄像头">
-              <el-select
-                v-model="queryForm.cameraId"
+            <el-form-item label="摄像头位置">
+              <el-cascader
+                v-model="queryForm.cameraPath"
+                :options="cameraCascaderOptions"
+                :props="{ value: 'value', label: 'label', children: 'children', checkStrictly: false }"
                 placeholder="全部"
                 clearable
-                style="width: 160px"
-              >
-                <el-option label="全部" :value="null" />
-                <el-option
-                  v-for="camera in cameraList"
-                  :key="camera.id"
-                  :label="camera.name"
-                  :value="camera.id"
-                />
-              </el-select>
+                style="width: 220px"
+                popper-class="camera-cascader-popper"
+              />
             </el-form-item>
 
             <el-form-item label="事件类型">
@@ -166,8 +161,6 @@
               {{ currentEvent.anomaly_type }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="摄像头">{{ currentEvent.camera_id }}</el-descriptions-item>
-          <el-descriptions-item label="地点">{{ currentEvent.camera_location || '未知位置' }}</el-descriptions-item>
           <el-descriptions-item label="发生时间">{{ formatDateTime(currentEvent.created_at) }}</el-descriptions-item>
           <el-descriptions-item label="置信度">
             <el-progress
@@ -182,6 +175,9 @@
           </el-descriptions-item>
           <el-descriptions-item v-if="currentEvent.bboxes" label="检测坐标">
             {{ formatBboxes(currentEvent.bboxes) }}
+          </el-descriptions-item>
+          <el-descriptions-item label="摄像头位置" :span="2">
+            {{ currentEvent.camera_name || '未知摄像头' }} - {{ currentEvent.camera_location || '未知位置' }}
           </el-descriptions-item>
         </el-descriptions>
 
@@ -208,17 +204,33 @@ import {
   formatDateRange
 } from '@/utils/format'
 import {
-  CAMERA_CONFIG,
   PAGINATION_CONFIG,
   getConfidenceColor
 } from '@/constants'
 
-const cameraList = ref([{ id: 1, name: CAMERA_CONFIG.DEFAULT_CAMERA.location || '默认摄像头' }])
+const cameraCascaderOptions = ref([])
 const anomalyTypeOptions = ref([])
+
+const buildCascaderOptions = (cameras) => {
+  const groups = {}
+  cameras.forEach((c) => {
+    const name = c.name || `摄像头${c.id}`
+    const location = c.location || '未设置位置'
+    if (!groups[name]) {
+      groups[name] = []
+    }
+    groups[name].push({ value: c.id, label: location })
+  })
+  return Object.entries(groups).map(([name, children]) => ({
+    value: name,
+    label: name,
+    children,
+  }))
+}
 
 // 查询表单
 const queryForm = ref({
-  cameraId: null,
+  cameraPath: null,
   anomalyType: null,
   dateRange: null,
   minConfidence: 0
@@ -307,8 +319,11 @@ const handleQuery = async () => {
   try {
     const { start_time, end_time } = formatDateRange(queryForm.value.dateRange)
 
+    const cascadePath = queryForm.value.cameraPath
+    const cameraId = Array.isArray(cascadePath) ? cascadePath[cascadePath.length - 1] : cascadePath
+
     const params = {
-      camera_id: queryForm.value.cameraId,
+      camera_id: cameraId,
       anomaly_type: queryForm.value.anomalyType,
       start_time,
       end_time,
@@ -351,7 +366,7 @@ const handleQuery = async () => {
 // 重置查询
 const handleReset = () => {
   queryForm.value = {
-    cameraId: null,
+    cameraPath: null,
     anomalyType: null,
     dateRange: null,
     minConfidence: 0
@@ -411,10 +426,7 @@ const loadCameraInfo = async () => {
   try {
     const response = await getCameras()
     if (response?.data && Array.isArray(response.data)) {
-      cameraList.value = response.data.map(camera => ({
-        id: camera.id,
-        name: camera.name || camera.location || `摄像头${camera.id}`
-      }))
+      cameraCascaderOptions.value = buildCascaderOptions(response.data)
     }
   } catch (error) {
     console.warn('获取摄像头信息失败:', error)
@@ -565,6 +577,25 @@ onMounted(() => {
         width: 100%;
         margin-right: 0;
       }
+    }
+  }
+}
+</style>
+
+<style lang="scss">
+.camera-cascader-popper {
+  .el-cascader-panel {
+    height: auto !important;
+
+    .el-cascader-menu {
+      height: auto !important;
+      flex: none !important;
+    }
+
+    .el-cascader-menu__wrap,
+    .el-scrollbar__wrap {
+      height: auto !important;
+      max-height: 360px;
     }
   }
 }

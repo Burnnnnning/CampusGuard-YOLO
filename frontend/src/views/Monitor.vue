@@ -143,7 +143,7 @@
         <el-form-item label="摄像头名称" prop="name">
           <el-input v-model="newCameraForm.name" placeholder="请输入摄像头名称，如：操场入口" />
         </el-form-item>
-        <el-form-item label="位置" prop="location">
+        <el-form-item label="摄像头位置" prop="location">
           <el-input v-model="newCameraForm.location" placeholder="请输入摄像头所在位置，如：教学楼一楼大厅" />
         </el-form-item>
         <el-form-item label="视频源类型" prop="source_type">

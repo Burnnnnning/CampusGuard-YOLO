@@ -5,7 +5,7 @@ app = create_app()
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("YOLO校园监控异常行为检测系统 v4.0 - 多摄像头模式")
+    print("YOLO校园监控异常行为检测系统 - 多摄像头模式")
     print("=" * 60)
     print(f"服务地址: http://0.0.0.0:5000")
     print(f"架构: 三层架构 (routes → services → models)")

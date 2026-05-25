@@ -11,11 +11,17 @@ import logging
 import torch
 from PIL import Image, ImageDraw, ImageFont
 import os
+import sys
 import time
 
 from app.config import Config
 from app.services.crowd_service import crowd_service
 from app.services.fall_down_service import fall_down_service
+import app.updownsample as _updownsample
+
+# 将本地 DySample 模块注册到 sys.modules，使加载自定义模型时
+# 能正确解析 ultralytics.nn.updownsample 引用
+sys.modules['ultralytics.nn.updownsample'] = _updownsample
 
 logger = logging.getLogger(__name__)
 
@@ -53,14 +59,14 @@ class DetectorService:
         """加载 YOLO 模型"""
         try:
             original_load = torch.load
-            
+
             def safe_load(*args, **kwargs):
                 if 'weights_only' not in kwargs:
                     kwargs['weights_only'] = False
                 return original_load(*args, **kwargs)
-            
+
             torch.load = safe_load
-            
+
             self.model = YOLO(Config.MODEL_PATH)
             
             if self.use_gpu:

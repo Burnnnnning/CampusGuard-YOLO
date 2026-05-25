@@ -87,10 +87,10 @@
         <el-table-column
           prop="camera_location"
           label="位置"
-          min-width="150"
+          min-width="200"
         >
           <template #default="{ row }">
-            {{ row.camera_location || '-' }}
+            {{ getCameraDisplay(row) }}
           </template>
         </el-table-column>
 
@@ -172,6 +172,12 @@ const eventData = computed(() => props.events || [])
 const getConfidencePercent = (confidence) => {
   if (typeof confidence !== 'number') return 0
   return Math.round(confidence * 100)
+}
+
+const getCameraDisplay = (row) => {
+  const name = row.camera_name || '摄像头 ' + row.camera_id
+  const location = row.camera_location
+  return location ? `${name} - ${location}` : name
 }
 
 // 获取置信度颜色
