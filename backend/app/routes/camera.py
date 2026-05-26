@@ -127,7 +127,7 @@ def update_camera(camera_id):
 @camera_bp.route('/api/cameras/<int:camera_id>', methods=['DELETE'])
 def delete_camera(camera_id):
     """
-    删除摄像头（级联删除关联事件）
+    软删除摄像头（将状态标记为deleted，保留关联事件和数据库记录）
 
     Args:
         camera_id: 摄像头ID
@@ -140,14 +140,16 @@ def delete_camera(camera_id):
         if not camera:
             return jsonify(make_response_data(message="摄像头不存在", code=404)), 404
 
-        # 先删除关联的事件记录
-        from app.models import Event
-        deleted_events = Event.query.filter_by(camera_id=camera_id).delete()
-        logger.info(f"删除摄像头 {camera_id} 关联的 {deleted_events} 条事件记录")
+        # 如果正在运行，先停止视频流
+        if camera.status == 'running':
+            from app.services.stream_service import stream_service
+            stream_service.stop_stream(camera_id)
 
-        db.session.delete(camera)
+        # 软删除：只修改状态，不删除数据和关联事件
+        camera.status = 'deleted'
         db.session.commit()
-        return jsonify(make_response_data(message="摄像头删除成功"))
+        logger.info(f"摄像头 {camera_id} 已软删除（状态标记为deleted）")
+        return jsonify(make_response_data(message="摄像头已删除"))
     except Exception as e:
         db.session.rollback()
         logger.error(f"删除摄像头失败: {e}")

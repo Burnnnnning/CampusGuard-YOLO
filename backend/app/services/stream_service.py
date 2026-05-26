@@ -446,6 +446,7 @@ class StreamService:
         Returns:
             流状态信息
         """
+        # 未指定 camera_id：返回所有活跃流的列表
         if camera_id is None:
             result = []
             for cid, stream in self.active_streams.items():
@@ -465,6 +466,7 @@ class StreamService:
                 })
             return result
 
+        # 流正在运行：从内存中取实时数据
         if camera_id in self.active_streams:
             stream = self.active_streams[camera_id]
             return {
@@ -480,7 +482,8 @@ class StreamService:
                 'is_running': True,
                 'detection_enabled': self.detection_enabled
             }
-        
+
+        # 流未运行但数据库有记录：返回静态配置信息
         camera = Camera.get_camera_by_id(camera_id)
         if camera:
             return {
@@ -493,7 +496,8 @@ class StreamService:
                 'is_running': False,
                 'detection_enabled': self.detection_enabled
             }
-        
+
+        # 摄像头不存在：返回全兜底默认值
         return {
             'camera_id': camera_id,
             'location': '',

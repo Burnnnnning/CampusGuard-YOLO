@@ -10,7 +10,7 @@ CREATE TABLE `camera` (
     `name` VARCHAR(100) NOT NULL COMMENT '摄像头名称',
     `url` VARCHAR(512) NOT NULL COMMENT '视频源地址',
     `location` VARCHAR(255) COMMENT '位置描述',
-    `status` VARCHAR(20) DEFAULT 'stopped' COMMENT '状态: running/stopped',
+    `status` VARCHAR(20) DEFAULT 'stopped' COMMENT '状态: running(运行中) / stopped(已停止) / deleted(已删除，软删除)',
     `source_type` VARCHAR(20) DEFAULT 'file' COMMENT '视频源类型: rtsp 或 file',
     PRIMARY KEY (`id`)
 );
