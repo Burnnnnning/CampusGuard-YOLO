@@ -30,8 +30,6 @@ def health_check():
     1. YOLO 模型加载状态
     2. 视频流运行状态
 
-    用于监控系统（Docker healthcheck、Kubernetes liveness probe 等）定期探测。
-
     Returns:
         200: {"status": "healthy", ...}  所有服务正常
         503: {"status": "unhealthy", ...} 任一服务异常

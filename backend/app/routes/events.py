@@ -138,28 +138,6 @@ def get_event_screenshot(event_id: int):
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
 
-@events_bp.route('/api/events/<int:event_id>', methods=['DELETE'])
-def delete_event(event_id: int):
-    """
-    删除指定事件
-
-    Args:
-        event_id: 事件ID
-
-    Returns:
-        JSON: 删除结果
-    """
-    try:
-        success = event_service.delete_event(event_id)
-        if success:
-            return jsonify(make_response_data(message="事件删除成功"))
-        else:
-            return jsonify(make_response_data(message="事件不存在", code=404)), 404
-    except Exception as e:
-        logger.error(f"删除事件失败: {e}")
-        return jsonify(make_response_data(message=f"删除失败: {e}", code=500)), 500
-
-
 @events_bp.route('/api/events/<int:event_id>/status', methods=['PUT'])
 def update_event_status(event_id: int):
     """
@@ -191,29 +169,6 @@ def update_event_status(event_id: int):
     except Exception as e:
         logger.error(f"更新事件状态失败: {e}")
         return jsonify(make_response_data(message=f"更新失败: {e}", code=500)), 500
-
-
-@events_bp.route('/api/events/statistics', methods=['GET'])
-def get_event_statistics():
-    """
-    获取事件统计信息
-
-    Query Parameters:
-        days: 统计天数（默认7）
-
-    Returns:
-        JSON: 统计数据
-    """
-    try:
-        days = request.args.get('days', 7, type=int)
-        days = min(days, 365)
-
-        stats = event_service.get_event_statistics(days=days)
-
-        return jsonify(make_response_data(data=stats))
-    except Exception as e:
-        logger.error(f"获取事件统计失败: {e}")
-        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
 
 @events_bp.route('/api/events/types', methods=['GET'])
@@ -251,27 +206,4 @@ def get_today_alerts():
         return jsonify(make_response_data(data=result['events']))
     except Exception as e:
         logger.error(f"获取今日警报失败: {e}")
-        return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
-
-
-@events_bp.route('/api/alerts/summary', methods=['GET'])
-def get_alerts_summary():
-    """
-    获取警报摘要
-
-    Query Parameters:
-        hours: 统计小时数（默认24）
-
-    Returns:
-        JSON: 警报摘要
-    """
-    try:
-        hours = request.args.get('hours', 24, type=int)
-        hours = min(hours, 720)
-
-        summary = event_service.get_alerts_summary(hours=hours)
-
-        return jsonify(make_response_data(data=summary))
-    except Exception as e:
-        logger.error(f"获取警报摘要失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
