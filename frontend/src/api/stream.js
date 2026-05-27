@@ -23,8 +23,8 @@ export function getStreamUrl(cameraId = null) {
     return cameraId ? `${url}?camera_id=${cameraId}` : url;
 }
 
-export function getCameras() {
-    return http.get('/cameras');
+export function getCameras(params = {}) {
+    return http.get('/cameras', { params });
 }
 
 export function createCamera(data) {

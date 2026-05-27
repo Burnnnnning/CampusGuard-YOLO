@@ -11,7 +11,7 @@
         @sort-change="handleSortChange"
         :empty-text="'暂无事件记录'"
       >
-        <el-table-column type="index" label="序号" width="100" align="center" />
+        <el-table-column type="index" label="序号" width="100" align="center" :index="indexMethod" />
 
         <el-table-column
           prop="created_at"
@@ -175,6 +175,11 @@ const eventData = computed(() => props.events || [])
 const getConfidencePercent = (confidence) => {
   if (typeof confidence !== 'number') return 0
   return Math.round(confidence * 100)
+}
+
+const indexMethod = (index) => {
+  const { page, pageSize } = props.pagination
+  return (page - 1) * pageSize + index + 1
 }
 
 const getCameraDisplay = (row) => {

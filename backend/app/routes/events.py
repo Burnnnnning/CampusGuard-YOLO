@@ -1,19 +1,27 @@
 """
 异常事件相关路由 - 多摄像头模式
 """
+
+# Flask 蓝图、请求解析、JSON 响应与文件发送
 from flask import Blueprint, request, jsonify, send_file
 import os
 from datetime import datetime
 import logging
 
+# 业务服务层：事件管理
 from app.services.event_service import event_service
 from app.models import Camera
+# 统一业务响应格式封装
 from app.utils.response_util import make_response_data
 
+# 本模块日志记录器
 logger = logging.getLogger(__name__)
 
+# backend 项目根目录，用于拼接截图文件的绝对路径
+# 获取当前py文件所在后端目录的绝对路径
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# 创建事件蓝图，URL 前缀统一以 /api/events 开头
 events_bp = Blueprint('events', __name__)
 
 
@@ -35,6 +43,7 @@ def get_events():
         JSON: 分页事件列表
     """
     try:
+        # 从查询参数中解析所有可选的过滤条件
         camera_id = request.args.get('camera_id', type=int)
         anomaly_type = request.args.get('anomaly_type')
         start_time = request.args.get('start_time')
@@ -43,6 +52,7 @@ def get_events():
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('page_size', 20, type=int)
 
+        # 调用服务层进行分页查询，返回 {events, total, stats}
         result = event_service.search_events(
             camera_id=camera_id,
             anomaly_type=anomaly_type,
@@ -71,9 +81,11 @@ def get_recent_events():
         JSON: 最近的事件列表
     """
     try:
+        # 从查询参数中获取 limit，最多 100 条
         limit = request.args.get('limit', 10, type=int)
         limit = min(limit, 100)
 
+        # 调用服务层获取最近事件
         events = event_service.get_recent_events(limit=limit)
 
         return jsonify(make_response_data(data=events))
@@ -94,6 +106,7 @@ def get_event(event_id: int):
         JSON: 事件详细信息
     """
     try:
+        # 调用服务层按 ID 查询事件
         event = event_service.get_event(event_id)
         if not event:
             return jsonify(make_response_data(message="事件不存在", code=404)), 404
@@ -116,18 +129,22 @@ def get_event_screenshot(event_id: int):
         Response: 图像文件
     """
     try:
+        # 先查事件是否存在
         event = event_service.get_event(event_id)
         if not event:
             return jsonify(make_response_data(message="事件不存在", code=404)), 404
 
+        # 获取截图路径，未关联截图则返回 404
         screenshot_path = event.get('screenshot_path')
         if not screenshot_path:
             return jsonify(make_response_data(message="截图不存在", code=404)), 404
 
+        # 拼接绝对路径，文件不存在则返回 404
         absolute_path = os.path.join(BACKEND_DIR, screenshot_path)
         if not os.path.exists(absolute_path):
             return jsonify(make_response_data(message="截图文件不存在", code=404)), 404
 
+        # 以 JPEG 图片形式返回，不作为下载附件
         return send_file(
             absolute_path,
             mimetype='image/jpeg',
@@ -153,14 +170,17 @@ def update_event_status(event_id: int):
         JSON: 更新结果
     """
     try:
+        # 解析 POST 请求体中的 status 字段
         data = request.get_json()
         if not data or 'status' not in data:
             return jsonify(make_response_data(message="缺少status参数", code=400)), 400
 
+        # 仅允许 pending 或 processed 两种状态
         status = data['status']
         if status not in ['pending', 'processed']:
             return jsonify(make_response_data(message="无效的状态值，只支持pending或processed", code=400)), 400
 
+        # 调用服务层更新状态
         success = event_service.update_event_status(event_id, status)
         if success:
             return jsonify(make_response_data(message="状态更新成功"))
@@ -180,6 +200,7 @@ def get_event_types():
         JSON: 事件类型列表
     """
     try:
+        # 调用服务层查询数据库中所有已记录的事件类型
         types = event_service.get_event_types()
         return jsonify(make_response_data(data=types))
     except Exception as e:
@@ -197,6 +218,7 @@ def get_today_alerts():
     """
     try:
         from datetime import date
+        # 以今天零点为起点，查询当天所有事件（最多 1000 条）
         start_time = date.today().isoformat()
         result = event_service.search_events(
             start_time=start_time,

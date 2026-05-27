@@ -210,10 +210,11 @@ const buildCascaderOptions = (cameras) => {
   cameras.forEach((c) => {
     const name = c.name || `摄像头${c.id}`
     const location = c.location || '未设置位置'
+    const locationLabel = c.status === 'deleted' ? `${location}（已删除）` : location
     if (!groups[name]) {
       groups[name] = []
     }
-    groups[name].push({ value: c.id, label: location })
+    groups[name].push({ value: c.id, label: locationLabel, cameraStatus: c.status })
   })
   const cameraOptions = Object.entries(groups).map(([name, children]) => ({
     value: name,
@@ -419,7 +420,7 @@ const handleSortChange = ({ prop, order }) => {
 
 const loadCameraInfo = async () => {
   try {
-    const response = await getCameras()
+    const response = await getCameras({ include_deleted: true })
     if (response?.data && Array.isArray(response.data)) {
       cameraCascaderOptions.value = buildCascaderOptions(response.data)
     }

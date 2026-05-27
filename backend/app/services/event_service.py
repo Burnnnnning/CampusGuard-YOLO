@@ -210,6 +210,7 @@ class EventService:
             'camera_id': event.camera_id,
             'camera_name': camera.name if camera else '未知摄像头',
             'camera_location': camera.location if camera else '',
+            'camera_status': camera.status if camera else 'deleted',
             'anomaly_type': event.anomaly_type,
             'confidence': event.confidence,
             'screenshot_path': event.screenshot_path,
@@ -286,7 +287,7 @@ class EventService:
 
         pagination = query.paginate(page=page, per_page=page_size, error_out=False)
 
-        cameras = {c.id: c for c in Camera.get_all_cameras()}
+        cameras = {c.id: c for c in Camera.get_all_cameras_include_deleted()}
         events = []
         for event in pagination.items:
             camera = cameras.get(event.camera_id)
@@ -295,6 +296,7 @@ class EventService:
                 'camera_id': event.camera_id,
                 'camera_name': camera.name if camera else '未知摄像头',
                 'camera_location': camera.location if camera else '',
+                'camera_status': camera.status if camera else 'deleted',
                 'anomaly_type': event.anomaly_type,
                 'confidence': event.confidence,
                 'screenshot_path': event.screenshot_path,
@@ -329,7 +331,7 @@ class EventService:
         """
         events = Event.query.order_by(Event.created_at.desc()).limit(limit).all()
 
-        cameras = {c.id: c for c in Camera.get_all_cameras()}
+        cameras = {c.id: c for c in Camera.get_all_cameras_include_deleted()}
         result = []
         for event in events:
             camera = cameras.get(event.camera_id)
@@ -338,6 +340,7 @@ class EventService:
                 'camera_id': event.camera_id,
                 'camera_name': camera.name if camera else '未知摄像头',
                 'camera_location': camera.location if camera else '',
+                'camera_status': camera.status if camera else 'deleted',
                 'anomaly_type': event.anomaly_type,
                 'confidence': event.confidence,
                 'screenshot_path': event.screenshot_path,
