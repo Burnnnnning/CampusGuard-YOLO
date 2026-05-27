@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 # 创建视频流蓝图，URL 前缀统一以 /api/stream 开头
 stream_bp = Blueprint('stream', __name__)
 
-
+# 主界面进行视频流启动操作时调用
 @stream_bp.route('/api/stream/start', methods=['POST'])
 def start_stream():
     """
@@ -55,7 +55,7 @@ def start_stream():
         logger.error(f"启动视频流失败: {e}")
         return jsonify(make_response_data(message=f"启动失败: {e}", code=500)), 500
 
-
+# 主界面进行视频流停止操作时调用
 @stream_bp.route('/api/stream/stop', methods=['POST'])
 def stop_stream():
     """
@@ -79,7 +79,7 @@ def stop_stream():
         logger.error(f"停止视频流失败: {e}")
         return jsonify(make_response_data(message=f"停止失败: {e}", code=500)), 500
 
-
+# 轮询查询视频流状态和帧率
 @stream_bp.route('/api/stream/status', methods=['GET'])
 def get_stream_status():
     """
@@ -101,7 +101,7 @@ def get_stream_status():
         logger.error(f"获取流状态失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
-
+# <img>标签不断刷新显示视频流，用于前端监控页面
 @stream_bp.route('/api/stream/feed', methods=['GET'])
 def get_stream_feed():
     """
@@ -116,6 +116,7 @@ def get_stream_feed():
     # 从查询参数中解析可选的摄像头 ID
     camera_id = request.args.get('camera_id', type=int)
 
+    # 生成器函数，持续读取帧、绘制检测框、编码为 JPEG 输出
     def generate_frames():
         """MJPEG 帧生成器：持续读取帧、绘制检测框、编码为 JPEG 输出"""
         last_frame_time = 0
@@ -184,7 +185,7 @@ def get_stream_feed():
         logger.error(f"获取视频流失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
-
+# 切换 YOLO 检测开关，是否启用YOLO检测
 @stream_bp.route('/api/detect/toggle', methods=['POST'])
 def toggle_detection():
     """
@@ -202,6 +203,7 @@ def toggle_detection():
         enabled = data.get('enabled')
 
         # 调用服务层切换检测状态，不传 enabled 则反转当前状态
+        # current_status的属性为Bool类型，根据当前状态判断是否启用或关闭
         current_status = stream_service.toggle_detection(enabled)
         status_text = "已启用" if current_status else "已关闭"
 

@@ -46,7 +46,7 @@ class Camera(db.Model):
         }
 
     # 静态方法，用于数据库操作
-    # 不需要实例化对象即可调用，直接通过类名调用
+    # 不需要实例化对象self即可调用，直接通过类名调用
     # 获取数据库中所有未被软删除的摄像头记录
     @staticmethod
     def get_all_cameras():

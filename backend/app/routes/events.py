@@ -24,7 +24,7 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 # 创建事件蓝图，URL 前缀统一以 /api/events 开头
 events_bp = Blueprint('events', __name__)
 
-
+# 历史查询界面的表格数据模块
 @events_bp.route('/api/events', methods=['GET'])
 def get_events():
     """
@@ -69,6 +69,7 @@ def get_events():
         return jsonify(make_response_data(message=f"查询失败: {e}", code=500)), 500
 
 
+# 最新告警模块，给出limit=20的条数
 @events_bp.route('/api/events/recent', methods=['GET'])
 def get_recent_events():
     """
@@ -86,6 +87,7 @@ def get_recent_events():
         limit = min(limit, 100)
 
         # 调用服务层获取最近事件
+        # 指定参数名传参，避免默认值被覆盖
         events = event_service.get_recent_events(limit=limit)
 
         return jsonify(make_response_data(data=events))
@@ -93,7 +95,7 @@ def get_recent_events():
         logger.error(f"获取最近事件失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
-
+# 查看详情中被使用的事件ID
 @events_bp.route('/api/events/<int:event_id>', methods=['GET'])
 def get_event(event_id: int):
     """
@@ -130,6 +132,7 @@ def get_event_screenshot(event_id: int):
     """
     try:
         # 先查事件是否存在
+        # 指定参数名传参，避免默认值被覆盖
         event = event_service.get_event(event_id)
         if not event:
             return jsonify(make_response_data(message="事件不存在", code=404)), 404
@@ -154,7 +157,7 @@ def get_event_screenshot(event_id: int):
         logger.error(f"获取事件截图失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
-
+# 事件的处理状态更新 processed与pending
 @events_bp.route('/api/events/<int:event_id>/status', methods=['PUT'])
 def update_event_status(event_id: int):
     """
@@ -172,15 +175,18 @@ def update_event_status(event_id: int):
     try:
         # 解析 POST 请求体中的 status 字段
         data = request.get_json()
+        # 检查请求体是否包含 status 字段
         if not data or 'status' not in data:
             return jsonify(make_response_data(message="缺少status参数", code=400)), 400
 
         # 仅允许 pending 或 processed 两种状态
+        # [‘status’]取得请求体中的状态值
         status = data['status']
         if status not in ['pending', 'processed']:
             return jsonify(make_response_data(message="无效的状态值，只支持pending或processed", code=400)), 400
 
         # 调用服务层更新状态
+        # 指定参数名传参，避免默认值被覆盖
         success = event_service.update_event_status(event_id, status)
         if success:
             return jsonify(make_response_data(message="状态更新成功"))
@@ -190,7 +196,7 @@ def update_event_status(event_id: int):
         logger.error(f"更新事件状态失败: {e}")
         return jsonify(make_response_data(message=f"更新失败: {e}", code=500)), 500
 
-
+# 历史查询界面中的事件类型下拉框，给出所有事件类型列表
 @events_bp.route('/api/events/types', methods=['GET'])
 def get_event_types():
     """
@@ -207,14 +213,14 @@ def get_event_types():
         logger.error(f"获取事件类型失败: {e}")
         return jsonify(make_response_data(message=f"获取失败: {e}", code=500)), 500
 
-
+# 主界面中的今日警报数量模块
 @events_bp.route('/api/alerts/today', methods=['GET'])
 def get_today_alerts():
     """
     获取今日警报数量
 
     Returns:
-        JSON: 今日警报列表
+        JSON: 今日警报列表，result['events']是一个列表，每个元素是一个事件对象，数目由前端计算
     """
     try:
         from datetime import date

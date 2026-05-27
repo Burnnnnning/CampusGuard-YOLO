@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 # 创建系统管理蓝图，URL 前缀统一以 /api/system 开头
 system_bp = Blueprint('system', __name__)
 
-
+# 在 Monitor 监控页面 中定时调用，用于顶部状态栏显示"系统在线/离线"
 @system_bp.route('/api/system/health', methods=['GET'])
 def health_check():
     """
