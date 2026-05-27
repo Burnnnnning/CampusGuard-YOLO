@@ -1,17 +1,17 @@
 <template>
+  <!-- 根组件 -->
   <div id="app" class="app-container">
+    <!-- router-view根据当前URL动态替换为对应的页面 -->
+    <!-- 路由说明：
+         localhost:3000/ → 重定向到 /monitor
+         localhost:3000/monitor → Monitor.vue （监控大屏）
+         localhost:3000/history → History.vue （历史查询）
+    -->
     <router-view />
   </div>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
-
-onMounted(() => {
-  // 预加载告警音频
-  const audio = new Audio('/alert.mp3')
-  audio.load()
-})
 </script>
 
 <style lang="scss">

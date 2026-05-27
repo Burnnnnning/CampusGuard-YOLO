@@ -14,8 +14,12 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
 
+// 注册Pinia状态管理，根据router切换状态
+// 匹配路由，根据路由切换状态
 app.use(createPinia())
 app.use(router)
 app.use(ElementPlus)
 
+// 挂载应用到 #app 元素
+// 当浏览器加载到这个位置时，会自动渲染App.vue组件
 app.mount('#app')

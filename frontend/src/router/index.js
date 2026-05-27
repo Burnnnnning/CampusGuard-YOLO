@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
   {
+    // 实现跟路径重定向到 /monitor 页面
     path: '/',
     redirect: '/monitor'
   },
@@ -37,4 +38,6 @@ router.beforeEach((to, from, next) => {
   next()
 })
 
+// 导出路由实例，用于在其他文件中调用
+// 在其他文件中直接用import router from '@/router/index.js'即可使用
 export default router

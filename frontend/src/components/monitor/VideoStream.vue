@@ -454,8 +454,8 @@ onUnmounted(() => {
 
 .stream-header {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px 16px;
   background: #f8f9fa;
   border-bottom: 1px solid var(--border-light);
@@ -480,6 +480,13 @@ onUnmounted(() => {
 .camera-name {
   font-weight: 500;
   color: var(--text-primary);
+}
+
+.stream-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .status-tag {

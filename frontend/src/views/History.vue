@@ -11,7 +11,7 @@
                 :options="cameraCascaderOptions"
                 :props="{ value: 'value', label: 'label', children: 'children', checkStrictly: false }"
                 placeholder="全部"
-                style="width: 220px"
+                style="width: 300px"
                 popper-class="camera-cascader-popper"
               />
             </el-form-item>
