@@ -1,4 +1,5 @@
 <template>
+  <!-- 上半部分写死，下半部分根据slot内容 -->
   <div class="app-layout">
     <AppHeader
       :show-status="showStatus"
