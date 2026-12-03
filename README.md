@@ -10,7 +10,7 @@
 GraduationProjectCode/
 ├── frontend/          # Vue 3 前端管理界面
 ├── backend/           # Flask 后端服务
-├── 项目概述总结.md     # 项目整体概述
+├── PROJECT_OVERVIEW.md  # 项目整体概述
 └── README.md          # 本文件
 ```
 
@@ -18,7 +18,7 @@ GraduationProjectCode/
 
 | 文档 | 说明 |
 |------|------|
-| [项目概述总结](项目概述总结.md) | 项目定位、架构、模块划分、算法逻辑等完整概述 |
+| [项目概述总结](PROJECT_OVERVIEW.md) | 项目定位、架构、模块划分、算法逻辑等完整概述 |
 | [后端 README](backend/README.md) | 后端服务快速开始、API 接口、配置参数、数据库设计 |
 | [前端 README](frontend/README.md) | 前端项目结构、页面说明、开发指引 |
 
