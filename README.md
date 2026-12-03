@@ -1,4 +1,4 @@
-# GraduationProjectCode
+# CampusGuard-YOLO
 
 **题目：基于改进 YOLO 的高校校园监控异常行为检测系统**
 
